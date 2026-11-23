@@ -22,7 +22,7 @@ enum class EInputTypes(
     open fun readValue(value: String, question: Question): String? = value.trim().take(maxLength).takeIf { it.isNotEmpty() }
 
     // Sent to the participants' phones, so it must never contain the answer
-    open fun getPlayerData(question: Question): Map<String, Any?> = emptyMap()
+    open fun getPlayerData(question: Question): RoundData? = null
 
     companion object {
         val DEFAULT = BUZZER

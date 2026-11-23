@@ -3,6 +3,7 @@ package projects.kotlin.quizabfahrt.application.session
 import projects.kotlin.quizabfahrt.model.Board
 import projects.kotlin.quizabfahrt.model.EInputTypes
 import projects.kotlin.quizabfahrt.model.InputRound
+import projects.kotlin.quizabfahrt.model.RoundData
 import projects.kotlin.quizabfahrt.model.Question
 import projects.kotlin.quizabfahrt.model.QuestionRef
 import java.nio.file.Path
@@ -99,7 +100,7 @@ class QuizSession(
     }
 
     @Synchronized
-    fun getRoundData(ref: QuestionRef): Map<String, Any?> = input.getHostData(ref)
+    fun getRoundData(ref: QuestionRef): RoundData? = input.getHostData(ref)
 
     @Synchronized
     fun getRanking(): List<RankedPlayer> {
@@ -150,13 +151,13 @@ private class QuestionInput {
         return true
     }
 
-    fun getPlayerData(): Map<String, Any?> = currentRef?.let { rounds[it] }?.getPlayerData().orEmpty()
+    fun getPlayerData(): RoundData? = currentRef?.let { rounds[it] }?.getPlayerData()
 
     fun getCurrentRef(): QuestionRef? = currentRef
 
-    fun getHostData(): Map<String, Any?> = currentRef?.let(::getHostData).orEmpty()
+    fun getHostData(): RoundData? = currentRef?.let(::getHostData)
 
-    fun getHostData(ref: QuestionRef): Map<String, Any?> = rounds[ref]?.getHostData().orEmpty()
+    fun getHostData(ref: QuestionRef): RoundData? = rounds[ref]?.getHostData()
 
     fun getAnswers(ref: QuestionRef): List<PlayerAnswer> = submissions[ref].orEmpty()
         .groupBy { it.player }
@@ -194,7 +195,7 @@ data class HostState(
     val players: List<PlayerScore>,
     val inputLabel: String,
     val questionPath: String?,
-    val inputData: Map<String, Any?>,
+    val inputData: RoundData?,
     val inputOpen: Boolean,
     val submissions: List<String>,
 )
@@ -203,7 +204,7 @@ data class PlayerState(
     val name: String,
     val score: Int,
     val inputKey: String,
-    val inputData: Map<String, Any?>,
+    val inputData: RoundData?,
     val inputOpen: Boolean,
     val submitted: Boolean,
     val position: Int?,

@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -65,7 +64,7 @@ class SortQuestionTest {
         assertEquals("7 ✔", round.place("7", "left", "11"))
         assertEquals("3 ✔", round.place("3", "right", "1"))
 
-        assertEquals(listOf("1", "3", "5", "7", "11", "20"), round.getHostData()["placed"])
+        assertEquals(listOf("1", "3", "5", "7", "11", "20"), round.getHostData().placed)
         assertFalse(round.isFinished)
     }
 
@@ -77,11 +76,11 @@ class SortQuestionTest {
         assertEquals("7 ✘", round.place("7", "right", "11"))
 
         assertTrue(round.isFinished)
-        assertEquals("7", round.getHostData()["wrong"])
-        assertEquals(false, round.getHostData()["complete"])
-        assertEquals(listOf("5", "11"), round.getHostData()["placed"])
+        assertEquals("7", round.getHostData().wrong)
+        assertFalse(round.getHostData().complete)
+        assertEquals(listOf("5", "11"), round.getHostData().placed)
         assertNull(round.place("1", "left", "5"))
-        assertEquals(true, round.getPlayerData()["failed"])
+        assertTrue(round.getPlayerData().failed)
     }
 
     @Test
@@ -91,9 +90,9 @@ class SortQuestionTest {
         round.place("c", "right", "b")
 
         assertTrue(round.isFinished)
-        assertNull(round.getHostData()["wrong"])
-        assertEquals(true, round.getHostData()["complete"])
-        assertEquals(false, round.getPlayerData()["failed"])
+        assertNull(round.getHostData().wrong)
+        assertTrue(round.getHostData().complete)
+        assertFalse(round.getPlayerData().failed)
     }
 
     @Test
@@ -108,15 +107,15 @@ class SortQuestionTest {
     }
 
     @Test
-    fun `neither phones nor the host's question screen get the solution`() {
+    fun `phones get the remaining values and what has been placed, nothing more`() {
         val round = SortRound(question())
         round.place("11", "right", "5")
 
-        val data = round.getPlayerData()
-        assertEquals(setOf("1", "3", "7", "9", "20"), (data["remaining"] as List<*>).toSet())
-        assertEquals(listOf("5", "11"), data["placed"])
-        assertFalse("solution" in data)
-        assertFalse("solution" in round.getHostData())
-        assertNotNull(round.getHostData()["placed"])
+        assertEquals(
+            SortPlayerData(round.getPlayerData().remaining, listOf("5", "11"), finished = false, failed = false),
+            round.getPlayerData(),
+        )
+        assertEquals(setOf("1", "3", "7", "9", "20"), round.getPlayerData().remaining.toSet())
+        assertEquals(SortHostData(listOf("5", "11"), finished = false, complete = false, wrong = null), round.getHostData())
     }
 }

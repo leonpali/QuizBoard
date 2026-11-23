@@ -2,6 +2,13 @@ package projects.kotlin.quizabfahrt.model
 
 data class Accepted(val value: String?)
 
+// Round data is sent to the pages as JSON, its property names are the keys the page scripts read
+interface RoundData
+
+data class SortPlayerData(val remaining: List<String>, val placed: List<String>, val finished: Boolean, val failed: Boolean) : RoundData
+
+data class SortHostData(val placed: List<String>, val finished: Boolean, val complete: Boolean, val wrong: String?) : RoundData
+
 interface InputRound {
     val isFinished: Boolean
 
@@ -9,9 +16,10 @@ interface InputRound {
     fun accept(raw: String?): Accepted?
 
     // Sent to the participants' phones, so it must never contain the answer
-    fun getPlayerData(): Map<String, Any?> = emptyMap()
+    fun getPlayerData(): RoundData? = null
 
-    fun getHostData(): Map<String, Any?> = emptyMap()
+    // Shown on the projected question screen, so it must never contain the answer either
+    fun getHostData(): RoundData? = null
 }
 
 class SimpleRound(private val type: EInputTypes, private val question: Question) : InputRound {
@@ -46,18 +54,18 @@ class SortRound(question: Question) : InputRound {
         return Accepted(if (wrong == item) "$item ✘" else "$item ✔")
     }
 
-    override fun getPlayerData() = mapOf(
-        "remaining" to shuffled.filter { it !in placed },
-        "placed" to placed.toList(),
-        "finished" to isFinished,
-        "failed" to (wrong != null),
+    override fun getPlayerData() = SortPlayerData(
+        remaining = shuffled.filter { it !in placed },
+        placed = placed.toList(),
+        finished = isFinished,
+        failed = wrong != null,
     )
 
-    override fun getHostData() = mapOf(
-        "placed" to placed.toList(),
-        "finished" to isFinished,
-        "complete" to (placed.size == solution.size),
-        "wrong" to wrong,
+    override fun getHostData() = SortHostData(
+        placed = placed.toList(),
+        finished = isFinished,
+        complete = placed.size == solution.size,
+        wrong = wrong,
     )
 
     private fun fitsAt(item: String, index: Int): Boolean {

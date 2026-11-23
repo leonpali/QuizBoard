@@ -11,6 +11,8 @@ import projects.kotlin.quizabfahrt.model.EAnswerTypes
 import projects.kotlin.quizabfahrt.model.EQuestionTypes
 import projects.kotlin.quizabfahrt.model.Question
 import projects.kotlin.quizabfahrt.model.QuestionSettings
+import projects.kotlin.quizabfahrt.model.SortHostData
+import projects.kotlin.quizabfahrt.model.SortPlayerData
 import projects.kotlin.quizabfahrt.model.EInputTypes
 import projects.kotlin.quizabfahrt.model.QuestionRef
 import java.nio.file.Path
@@ -170,13 +172,13 @@ class QuizSessionServiceTest {
 
         assertTrue(service.submit(session, ben, "11,right,5").submitted)
         assertTrue(service.submit(session, ben, "1,left,5").submitted)
-        assertEquals(listOf("1", "5", "11"), session.getHostState().inputData["placed"])
-        assertEquals(listOf("3"), session.getPlayerState(anna).inputData["remaining"])
+        assertEquals(listOf("1", "5", "11"), (session.getHostState().inputData as SortHostData).placed)
+        assertEquals(listOf("3"), (session.getPlayerState(anna).inputData as SortPlayerData).remaining)
 
         service.submit(session, anna, "3,right,5")
 
         assertFalse(session.getHostState().inputOpen)
-        assertEquals("3", session.getRoundData(ref)["wrong"])
+        assertEquals("3", (session.getRoundData(ref) as SortHostData).wrong)
         assertEquals("/board/1/category/1/question/1", session.getHostState().questionPath)
         assertEquals(listOf("Ben", "Anna"), session.getHostState().submissions)
         assertEquals(listOf("11 ✔, 1 ✔", "3 ✘"), session.getScoringRows(ref).map { it.value })

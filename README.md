@@ -259,8 +259,8 @@ How participants answer is set per question with `input:` and declared in `EInpu
 - `fields`, content fields the question must have for this input, e.g. answer options. The parser and the editor reject questions without them, and the editor shows these fields on the question form.
 - `oncePerPlayer`, whether each participant can submit only once per question (default) or several times, like when sorting.
 - `readValue(value, question)` checks a submission and returns the value to store, or `null` to reject it. By default it trims the value and cuts it to `maxLength`; a type overrides it for its own rules, like "must be a number" or "must be one of the options".
-- `getPlayerData(question)` returns data the phones need, e.g. the options to choose from. It is sent to every participant, so it must never contain the answer.
-- `startRound(question)` creates the `InputRound` that receives the submissions of one question. The default `SimpleRound` uses `readValue` and `getPlayerData` and covers every input type without state of its own. A type whose submissions depend on each other overrides it, like `SortRound`: its `accept` decides on each submission with what has been placed so far, `getHostData` is sent to the host's page as `inputData` (the question fragment listens for the `hoststate` event the live panel dispatches and only reacts if `questionPath` is its own question), and `isFinished` closes the input for everyone. The answer page gets the same data of its question as `roundData`, so it can show the result. Like `getPlayerData`, `getHostData` is visible on the projected question screen, so it must not contain the solution either.
+- `getPlayerData(question)` returns data the phones need, e.g. the options to choose from, as a data class implementing `RoundData`. It is sent to every participant as JSON, its property names become the keys the page script reads, and it must never contain the answer.
+- `startRound(question)` creates the `InputRound` that receives the submissions of one question. The default `SimpleRound` uses `readValue` and `getPlayerData` and covers every input type without state of its own. A type whose submissions depend on each other overrides it, like `SortRound`: its `accept` decides on each submission with what has been placed so far, `getHostData` is sent to the host's page as `inputData` (the question fragment listens for the `hoststate` event the live panel dispatches and only reacts if `questionPath` is its own question), and `isFinished` closes the input for everyone. The answer page gets the same data of its question as `roundData` (`null` if the question was never opened), so it can show the result, e.g. `roundData?.getWrong()`. Both return typed data classes (`SortPlayerData`, `SortHostData`). Like `getPlayerData`, `getHostData` is visible on the projected question screen, so it must not contain the solution either.
 - A question type can require an input type and an answer type with `input` and `answer` in `EQuestionTypes`, like `sort`. These then only work with that question type, and the editor sets them automatically when the question type is chosen.
 
 The participant page contains one section per input type and shows the one of the current question. Each section comes from `templates/inputs/<key>.html` and registers itself with `registerInput(key, setup)`:
@@ -275,9 +275,10 @@ To add an input type, e.g. multiple choice:
    ```kotlin
    CHOICE("choice", "Auswahl", maxLength = 100, fields = setOf(ContentField.OPTIONS)) {
        override fun readValue(value: String, question: Question) = getOptions(question).firstOrNull { it == value.trim() }
-       override fun getPlayerData(question: Question) = mapOf("options" to getOptions(question))
+       override fun getPlayerData(question: Question) = ChoiceData(getOptions(question))
    }
    ```
+   with `data class ChoiceData(val options: List<String>) : RoundData` next to the other round data classes.
 3. Create `templates/inputs/choice.html` with a fragment named `content`, following `inputs/text.html`, that builds its buttons from `state.inputData.options`.
 4. Describe it in the board template and in the board format table above.
 

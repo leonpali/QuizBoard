@@ -234,6 +234,9 @@ class QuizFlowTest {
             .replaceFirst("type: text\n        text: Kat Antwort 1\n        img: null", "type: sort")
         val quiz = createQuiz(MockMultipartFile("boards", "Board_1.txt", "text/plain", board.toByteArray()))
         val anna = join(quiz, "Anna")
+        val unplayed = page("${q(1)}/answer", quiz.host)
+        assertContains(unplayed, "<span class=\"sort-item\">11</span>")
+        assertFalse("sort-verdict" in unplayed)
 
         openQuestion(quiz, 1)
         val question = page(q(1), quiz.host)
