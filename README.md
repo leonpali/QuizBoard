@@ -214,7 +214,7 @@ deploy/                     systemd service, Caddyfile, deploy script and sudoer
 .github/workflows/          CI/CD pipeline
 ```
 
-Run the tests with `./gradlew test`.
+Run all tests with `./gradlew check` (also part of `./gradlew build`). This includes the tests for the page scripts in `src/test/js`, which need Node.js 18 or newer and npm: they build pages from the real templates, run them in jsdom and check the participant inputs, the live panel and the sort question screens. `./gradlew test` runs only the Kotlin tests, `./gradlew jsTest` only the page script tests. A new input type's fragment gets its tests in `src/test/js/play.test.js`.
 
 The Content-Security-Policy blocks every script that doesn't carry the request's nonce, including inline event handlers like `onclick="…"`. New `<script>` blocks in templates therefore need `th:attr="nonce=${cspNonce}"`, and event handlers belong in a script via `addEventListener`.
 

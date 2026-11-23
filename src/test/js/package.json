@@ -1,0 +1,11 @@
+{
+  "name": "quizabfahrt-js-tests",
+  "private": true,
+  "description": "Tests for the page scripts in the templates, run by ./gradlew check",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3"
+  }
+}

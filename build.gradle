@@ -40,3 +40,31 @@ kotlin {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+def jsTestDir = file('src/test/js')
+
+tasks.register('npmInstall', Exec) {
+    description = 'Installs the dependencies of the page script tests'
+    workingDir = jsTestDir
+    commandLine 'npm', 'ci', '--no-audit', '--no-fund', '--loglevel=error'
+    inputs.file('src/test/js/package-lock.json')
+    outputs.dir('src/test/js/node_modules')
+}
+
+tasks.register('jsTest', Exec) {
+    description = 'Runs the page script tests in src/test/js with Node'
+    group = 'verification'
+    dependsOn 'npmInstall'
+    workingDir = jsTestDir
+    commandLine 'node', '--test'
+    inputs.dir('src/main/resources/templates')
+    inputs.dir('src/main/resources/static/js')
+    inputs.files(fileTree(jsTestDir) { exclude 'node_modules' })
+    def passed = layout.buildDirectory.file('js-test/passed')
+    outputs.file(passed)
+    doLast { passed.get().asFile.text = 'passed' }
+}
+
+tasks.named('check') {
+    dependsOn 'jsTest'
+}
