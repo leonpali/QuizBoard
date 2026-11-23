@@ -23,7 +23,11 @@
                 <tr th:each="row : ${rows}">
                     <td class="position" th:text="${row.position} ? ${row.position} + '.' : ''">1.</td>
                     <td class="name" th:text="${row.name}">Name</td>
-                    <td class="value" th:if="${question.hasInputValues()}" th:text="${row.value}">Antwort</td>
+                    <td class="value" th:if="${question.hasInputValues()}">
+                        <span th:each="entry : ${row.values}" class="entry"
+                              th:classappend="${entry.isCorrect()} ? 'correct' : (${entry.isWrong()} ? 'wrong' : '')"
+                              th:text="${entry.value} + (${entry.isCorrect()} ? ' ✔' : '') + (${entry.isWrong()} ? ' ✘' : '')">Antwort</span>
+                    </td>
                     <td class="total" th:text="${row.score}">0</td>
                     <td class="actions">
                         <form th:action="@{${ref.toPath('/score')}}" method="post">

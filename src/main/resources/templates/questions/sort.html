@@ -6,6 +6,7 @@
         <div id="sort-row" class="sort-row">
             <span class="sort-item" th:text="${question.getValue('start')}">5</span>
         </div>
+        <script th:src="@{/js/host-events.js}" th:attr="nonce=${cspNonce}"></script>
         <script th:attr="nonce=${cspNonce}">
             (() => {
                 const container = document.getElementById('sort-question');

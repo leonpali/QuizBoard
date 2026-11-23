@@ -5,16 +5,15 @@
         <link rel="stylesheet" th:href="@{/css/submissions.css}">
         <p id="submission-status" class="submission-status"></p>
         <ol id="submission-list" class="submission-list"></ol>
+        <script th:src="@{/js/host-events.js}" th:attr="nonce=${cspNonce}"></script>
         <script th:attr="nonce=${cspNonce}">
             (() => {
                 const panel = document.getElementById('submission-panel');
                 const status = document.getElementById('submission-status');
                 const list = document.getElementById('submission-list');
-                const events = new EventSource('/host/events');
 
-                events.addEventListener('state', e => {
-                    const state = JSON.parse(e.data);
-                    document.dispatchEvent(new CustomEvent('hoststate', { detail: state }));
+                document.addEventListener('hoststate', e => {
+                    const state = e.detail;
                     panel.hidden = state.players.length === 0;
                     status.textContent = state.inputLabel + (state.inputOpen ? ' offen' : ' geschlossen');
                     status.classList.toggle('open', state.inputOpen);
@@ -24,7 +23,6 @@
                         return li;
                     }));
                 });
-                events.addEventListener('ended', () => location.href = '/');
             })();
         </script>
     </aside>

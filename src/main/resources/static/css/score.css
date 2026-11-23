@@ -48,6 +48,19 @@ h1 {
     overflow-wrap: anywhere;
 }
 
+.entry + .entry::before {
+    content: ", ";
+    color: #000000;
+}
+
+.entry.correct {
+    color: #1a8f1a;
+}
+
+.entry.wrong {
+    color: #c62828;
+}
+
 .total {
     width: 4em;
     font-weight: bold;

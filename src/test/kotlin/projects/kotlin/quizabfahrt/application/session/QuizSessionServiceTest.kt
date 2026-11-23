@@ -158,7 +158,7 @@ class QuizSessionServiceTest {
         service.submit(session, ben, "x".repeat(500))
 
         val rows = session.getScoringRows(ref)
-        assertEquals(listOf("Paris", "x".repeat(EInputTypes.TEXT.maxLength)), rows.map { it.value })
+        assertEquals(listOf("Paris", "x".repeat(EInputTypes.TEXT.maxLength)), rows.map { row -> row.values.single().value })
         assertEquals("Texteingabe", session.getHostState().inputLabel)
         assertEquals("text", session.getPlayerState(anna).inputKey)
     }
@@ -181,7 +181,10 @@ class QuizSessionServiceTest {
         assertEquals("3", (session.getRoundData(ref) as SortHostData).wrong)
         assertEquals("/board/1/category/1/question/1", session.getHostState().questionPath)
         assertEquals(listOf("Ben", "Anna"), session.getHostState().submissions)
-        assertEquals(listOf("11 ✔, 1 ✔", "3 ✘"), session.getScoringRows(ref).map { it.value })
+        assertEquals(
+            listOf(listOf(SubmittedValue("11", true), SubmittedValue("1", true)), listOf(SubmittedValue("3", false))),
+            session.getScoringRows(ref).map { it.values },
+        )
     }
 
     @Test

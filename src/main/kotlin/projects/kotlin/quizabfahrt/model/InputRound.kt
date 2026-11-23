@@ -1,6 +1,7 @@
 package projects.kotlin.quizabfahrt.model
 
-data class Accepted(val value: String?)
+// correct is null when the input can't judge the value itself
+data class Accepted(val value: String?, val correct: Boolean? = null)
 
 // Round data is sent to the pages as JSON, its property names are the keys the page scripts read
 interface RoundData
@@ -50,8 +51,9 @@ class SortRound(question: Question) : InputRound {
             "right" -> 1
             else -> return null
         }
-        if (fitsAt(item, index)) placed.add(index, item) else wrong = item
-        return Accepted(if (wrong == item) "$item ✘" else "$item ✔")
+        val fits = fitsAt(item, index)
+        if (fits) placed.add(index, item) else wrong = item
+        return Accepted(item, correct = fits)
     }
 
     override fun getPlayerData() = SortPlayerData(

@@ -20,7 +20,7 @@ class SortQuestionTest {
         QuestionSettings.of(mapOf("points" to "100", "input" to input)),
     )
 
-    private fun SortRound.place(item: String, side: String, reference: String): String? = accept("$item,$side,$reference")?.value
+    private fun SortRound.place(item: String, side: String, reference: String): Accepted? = accept("$item,$side,$reference")
 
     @Test
     fun `values need at least two entries, no duplicates and the start value among them`() {
@@ -58,11 +58,11 @@ class SortQuestionTest {
     fun `a value fits anywhere between the placed values it belongs between`() {
         val round = SortRound(question())
 
-        assertEquals("11 ✔", round.place("11", "right", "5"))
-        assertEquals("1 ✔", round.place("1", "left", "5"))
-        assertEquals("20 ✔", round.place("20", "right", "11"))
-        assertEquals("7 ✔", round.place("7", "left", "11"))
-        assertEquals("3 ✔", round.place("3", "right", "1"))
+        assertEquals(Accepted("11", correct = true), round.place("11", "right", "5"))
+        assertEquals(Accepted("1", correct = true), round.place("1", "left", "5"))
+        assertEquals(Accepted("20", correct = true), round.place("20", "right", "11"))
+        assertEquals(Accepted("7", correct = true), round.place("7", "left", "11"))
+        assertEquals(Accepted("3", correct = true), round.place("3", "right", "1"))
 
         assertEquals(listOf("1", "3", "5", "7", "11", "20"), round.getHostData().placed)
         assertFalse(round.isFinished)
@@ -73,7 +73,7 @@ class SortQuestionTest {
         val round = SortRound(question())
         round.place("11", "right", "5")
 
-        assertEquals("7 ✘", round.place("7", "right", "11"))
+        assertEquals(Accepted("7", correct = false), round.place("7", "right", "11"))
 
         assertTrue(round.isFinished)
         assertEquals("7", round.getHostData().wrong)

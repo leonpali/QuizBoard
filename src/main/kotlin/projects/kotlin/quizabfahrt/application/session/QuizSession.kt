@@ -67,9 +67,9 @@ class QuizSession(
     @Synchronized
     fun getScoringRows(ref: QuestionRef): List<ScoringRow> {
         val answers = input.getAnswers(ref)
-        val answered = answers.mapIndexed { index, it -> getScoringRow(ref, it.player, index + 1, it.value) }
+        val answered = answers.mapIndexed { index, it -> getScoringRow(ref, it.player, index + 1, it.values) }
         val waiting = players.values.filter { player -> answers.none { it.player == player } }
-        return answered + waiting.map { getScoringRow(ref, it, null, null) }
+        return answered + waiting.map { getScoringRow(ref, it, null, emptyList()) }
     }
 
     @Synchronized
@@ -95,7 +95,7 @@ class QuizSession(
             inputOpen = input.isOpen,
             submitted = index >= 0,
             position = if (index >= 0) index + 1 else null,
-            value = answers.getOrNull(index)?.value,
+            value = answers.getOrNull(index)?.values?.joinToString(", ") { it.value }?.ifEmpty { null },
         )
     }
 
@@ -113,13 +113,13 @@ class QuizSession(
     private fun getPlayerScores(): List<PlayerScore> =
         players.values.map { PlayerScore(it.name, scores.getScore(it)) }.sortedByDescending { it.score }
 
-    private fun getScoringRow(ref: QuestionRef, player: Player, position: Int?, value: String?) =
-        ScoringRow(player.id, player.name, position, value, scores.getOutcome(ref, player), scores.getScore(player))
+    private fun getScoringRow(ref: QuestionRef, player: Player, position: Int?, values: List<SubmittedValue>) =
+        ScoringRow(player.id, player.name, position, values, scores.getOutcome(ref, player), scores.getScore(player))
 }
 
-private data class Submission(val player: Player, val value: String?)
+private data class Submission(val player: Player, val value: String?, val correct: Boolean?)
 
-private data class PlayerAnswer(val player: Player, val value: String?)
+private data class PlayerAnswer(val player: Player, val values: List<SubmittedValue>)
 
 private class QuestionInput {
     private var currentRef: QuestionRef? = null
@@ -146,7 +146,7 @@ private class QuestionInput {
         val questionSubmissions = submissions.getOrPut(ref) { mutableListOf() }
         if (type.oncePerPlayer && questionSubmissions.any { it.player == player }) return false
         val accepted = round.accept(raw) ?: return false
-        questionSubmissions.add(Submission(player, accepted.value))
+        questionSubmissions.add(Submission(player, accepted.value, accepted.correct))
         if (round.isFinished) isOpen = false
         return true
     }
@@ -161,7 +161,7 @@ private class QuestionInput {
 
     fun getAnswers(ref: QuestionRef): List<PlayerAnswer> = submissions[ref].orEmpty()
         .groupBy { it.player }
-        .map { (player, submitted) -> PlayerAnswer(player, submitted.mapNotNull { it.value }.joinToString(", ").ifEmpty { null }) }
+        .map { (player, submitted) -> PlayerAnswer(player, submitted.mapNotNull { s -> s.value?.let { SubmittedValue(it, s.correct) } }) }
 
     fun getCurrentAnswers(): List<PlayerAnswer> = currentRef?.let(::getAnswers).orEmpty()
 }
@@ -215,13 +215,19 @@ data class ScoringRow(
     val playerId: Int,
     val name: String,
     val position: Int?,
-    val value: String?,
+    val values: List<SubmittedValue>,
     val outcome: Outcome?,
     val score: Int,
 ) {
     fun isCorrect() = outcome == Outcome.CORRECT
 
     fun isWrong() = outcome == Outcome.WRONG
+}
+
+data class SubmittedValue(val value: String, private val correct: Boolean?) {
+    fun isCorrect() = correct == true
+
+    fun isWrong() = correct == false
 }
 
 data class SessionChangedEvent(val session: QuizSession)

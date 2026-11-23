@@ -219,7 +219,7 @@ class QuizFlowTest {
         assertContains(submit(anna, "Paris"), "\"value\":\"Paris\"")
 
         val scoring = page("/board/1/category/1/question/1/score", quiz.host)
-        assertContains(scoring, "<td class=\"value\">Paris</td>")
+        assertContains(scoring, "<span class=\"entry\">Paris</span>")
         assertTrue(scoring.indexOf("Anna") < scoring.indexOf("Ben"))
 
         openQuestion(quiz, 2)
@@ -255,7 +255,19 @@ class QuizFlowTest {
         assertContains(answer, "war falsch einsortiert")
         val items = Regex("<span class=\"sort-item([^\"]*)\">([^<]*)</span>").findAll(answer).map { it.groupValues[2] + it.groupValues[1] }.toList()
         assertEquals(listOf("1 wrong", "3", "5", "11"), items)
-        assertContains(page("${q(1)}/score", quiz.host), "<td class=\"value\">11 ✔, 3 ✔, 1 ✘</td>")
+        val entries = Regex("<span class=\"entry ([a-z]+)\">([^<]*)</span>").findAll(page("${q(1)}/score", quiz.host))
+            .map { it.groupValues[2] + " " + it.groupValues[1] }.toList()
+        assertEquals(listOf("11 ✔ correct", "3 ✔ correct", "1 ✘ wrong"), entries)
+    }
+
+    @Test
+    fun `host pages open one live stream through the shared script`() {
+        val quiz = createQuiz()
+        val question = page(q(1), quiz.host)
+
+        assertEquals(1, Regex("src=\"/js/host-events.js\"").findAll(question).count())
+        assertFalse("new EventSource" in question)
+        assertContains(mockMvc.get("/js/host-events.js").andExpect { status { isOk() } }.andReturn().response.contentAsString, "'hoststate'")
     }
 
     @Test
