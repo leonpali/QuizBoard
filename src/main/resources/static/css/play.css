@@ -118,3 +118,44 @@ html, body {
     background: #555555;
     color: #999999;
 }
+
+.sort-input {
+    width: min(90vw, 500px);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.choice-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 12px;
+}
+
+.choice-list[hidden] {
+    display: none;
+}
+
+.choice-button {
+    padding: 18px 10px;
+    border: none;
+    border-radius: 10px;
+    background: #a714d9;
+    color: black;
+    font-size: 1.3em;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.sort-back {
+    padding: 12px;
+    border: 2px solid #555555;
+    border-radius: 10px;
+    background: transparent;
+    color: #aaaaaa;
+    font-size: 1.1em;
+}
+
+.sort-back[hidden] {
+    display: none;
+}

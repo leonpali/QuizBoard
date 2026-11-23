@@ -61,6 +61,8 @@ data class QuestionSettings private constructor(private val values: Map<Question
     @Suppress("UNCHECKED_CAST")
     operator fun <T : Any> get(setting: QuestionSetting<T>): T = values.getValue(setting) as T
 
+    fun <T : Any> with(setting: QuestionSetting<T>, value: T) = QuestionSettings(values + (setting to value))
+
     fun getFormatted(): Map<String, String> = QuestionSetting.entries.associate { it.key to format(it) }
 
     private fun <T : Any> format(setting: QuestionSetting<T>): String = setting.format(get(setting))

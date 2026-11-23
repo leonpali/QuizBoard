@@ -9,4 +9,5 @@ enum class EAnswerTypes(
     TEXT("text", "Text", setOf(ContentField.TEXT)),
     IMAGE("img", "Bild", setOf(ContentField.IMAGE)),
     TEXTIMAGE("textimage", "Bild und Text", setOf(ContentField.TEXT, ContentField.IMAGE)),
+    SORT("sort", "Richtige Reihenfolge", emptySet(), "Zeigt die Werte der Sortierfrage in richtiger Reihenfolge"),
 }

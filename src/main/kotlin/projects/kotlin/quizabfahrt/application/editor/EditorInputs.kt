@@ -54,7 +54,7 @@ data class FormField(private val field: ContentField, val usedBy: String) {
     companion object {
         fun of(types: List<UsesFields>): List<FormField> = ContentField.entries.mapNotNull { field ->
             val users = types.filter { field in it.fields }
-            if (users.isEmpty()) null else FormField(field, users.joinToString { it.label })
+            if (users.isEmpty()) null else FormField(field, users.map { it.label }.distinct().joinToString())
         }
     }
 }

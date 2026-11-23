@@ -201,6 +201,20 @@ class BoardEditorServiceTest {
     }
 
     @Test
+    fun `choosing the sort type sets the sort input and answer, leaving it resets them`() {
+        val draft = boardWith("K" to 1)
+        val sort = ContentInput("sort", mapOf("text" to "1, 2, 3", "start" to "2"))
+
+        editor.updateQuestion(draft, 0, 0, sort, SettingsInput(mapOf("points" to "100", "input" to "buzzer")))
+        assertEquals(EInputTypes.SORT, draft.getQuestion(0, 0).input)
+        assertEquals(EAnswerTypes.SORT, draft.getQuestion(0, 0).answer.type)
+
+        updateQuestion(draft, EQuestionTypes.TEXT, "Frage", null, "100", input = "sort")
+        assertEquals(EInputTypes.BUZZER, draft.getQuestion(0, 0).input)
+        assertEquals("Antwort", draft.getQuestion(0, 0).getAnswerValue("text"))
+    }
+
+    @Test
     fun `unknown type keys are rejected`() {
         val draft = boardWith("K" to 1)
         assertFailsWith<BoardEditorException> {

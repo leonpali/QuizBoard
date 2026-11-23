@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <div th:fragment="content" class="sort-answer" th:with="wrong=${roundData.get('wrong')}">
+        <link rel="stylesheet" th:href="@{/css/sort.css}">
+        <p class="sort-verdict" th:if="${wrong}" th:text="'„' + ${wrong} + '“ war falsch einsortiert'">„7“ war falsch einsortiert</p>
+        <p class="sort-verdict" th:if="${wrong == null and roundData.get('complete') == true}">Alles richtig sortiert!</p>
+        <div class="sort-row">
+            <span th:each="item : ${question.getList('text')}" class="sort-item" th:classappend="${item == wrong} ? 'wrong'"
+                  th:text="${item}">5</span>
+        </div>
+    </div>
+</body>
+</html>

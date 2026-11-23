@@ -16,15 +16,28 @@
 #   text    Zeigt den Text der Frage
 #   img     Zeigt das Bild der Frage
 #   lineup  Zeigt die Einträge aus text (mit Komma getrennt) nacheinander per "Aufdecken"
+#   sort    Teilnehmer sortieren Werte. text enthält die Werte in richtiger Reihenfolge
+#           (mit Komma getrennt), start einen davon, der am Anfang in der Mitte steht.
+#           Braucht input: sort und als Antwort type: sort. Beispiel (Einwohnerzahl):
+#             type: sort
+#             text: Trier, Köln, Berlin
+#             start: Köln
+#             input: sort
+#             points: 300
+#             answer:
+#                 type: sort
 #
 # Antworttypen (type unter answer):
 #   text       Zeigt den Text der Antwort
 #   img        Zeigt das Bild der Antwort
 #   textimage  Zeigt Bild und Text der Antwort
+#   sort       Nur für Fragetyp sort: zeigt die richtige Reihenfolge, ein falsch einsortierter Wert ist rot
 #
 # Eingabe der Teilnehmer (input unter question, optional, Standard ist buzzer):
 #   buzzer  Teilnehmer buzzern, die Reihenfolge wird angezeigt
 #   text    Teilnehmer tippen eine Antwort ein, sie erscheint beim Punktevergeben
+#   sort    Nur für Fragetyp sort: Teilnehmer ordnen die Werte nacheinander links oder rechts
+#           eines schon gelegten Werts ein. Ein falscher Platz beendet die Runde, dann folgt die Antwort.
 #
 # Punkte: richtige Antwort = volle Punkte, falsche Antwort = minus die Hälfte.
 

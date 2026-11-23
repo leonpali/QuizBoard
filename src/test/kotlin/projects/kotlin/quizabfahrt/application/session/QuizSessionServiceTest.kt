@@ -38,6 +38,12 @@ class QuizSessionServiceTest {
         QuestionSettings.of(mapOf("points" to points.toString(), "input" to input.key)),
     )
 
+    private fun sortQuestion() = Question(
+        Content.of(EQuestionTypes.SORT, mapOf(ContentField.TEXT to "1, 3, 5, 11", ContentField.START to "5")),
+        Content.of(EAnswerTypes.SORT, emptyMap()),
+        QuestionSettings.of(mapOf("points" to "300", "input" to "sort")),
+    )
+
     @BeforeEach
     fun setUp() {
         service = QuizSessionService(
@@ -153,6 +159,27 @@ class QuizSessionServiceTest {
         assertEquals(listOf("Paris", "x".repeat(EInputTypes.TEXT.maxLength)), rows.map { it.value })
         assertEquals("Texteingabe", session.getHostState().inputLabel)
         assertEquals("text", session.getPlayerState(anna).inputKey)
+    }
+
+    @Test
+    fun `sorting lets everyone place several values until one is wrong`() {
+        val (_, anna) = service.join(session.code, "Anna", "1.1.1.1", null)
+        val (_, ben) = service.join(session.code, "Ben", "1.1.1.1", null)
+        val ref = QuestionRef(0, 0, 0)
+        service.openQuestion(session, ref, sortQuestion())
+
+        assertTrue(service.submit(session, ben, "11,right,5").submitted)
+        assertTrue(service.submit(session, ben, "1,left,5").submitted)
+        assertEquals(listOf("1", "5", "11"), session.getHostState().inputData["placed"])
+        assertEquals(listOf("3"), session.getPlayerState(anna).inputData["remaining"])
+
+        service.submit(session, anna, "3,right,5")
+
+        assertFalse(session.getHostState().inputOpen)
+        assertEquals("3", session.getRoundData(ref)["wrong"])
+        assertEquals("/board/1/category/1/question/1", session.getHostState().questionPath)
+        assertEquals(listOf("Ben", "Anna"), session.getHostState().submissions)
+        assertEquals(listOf("11 ✔, 1 ✔", "3 ✘"), session.getScoringRows(ref).map { it.value })
     }
 
     @Test

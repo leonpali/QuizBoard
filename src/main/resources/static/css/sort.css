@@ -1,0 +1,26 @@
+.sort-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    max-width: 90vw;
+}
+
+.sort-item {
+    padding: 12px 24px;
+    border: 3px solid #000000;
+    border-radius: 10px;
+    background: #ffffff;
+    font-size: 2.2em;
+}
+
+.sort-item.wrong {
+    border-color: #c62828;
+    color: #c62828;
+    font-weight: bold;
+}
+
+.sort-verdict {
+    font-size: 2.5em;
+    margin: 0 0 30px;
+}

@@ -22,6 +22,7 @@ class QuestionController(private val questionService: QuestionService, private v
     fun answer(model: Model, @HostSession session: QuizSession, ref: QuestionRef): String {
         model.addAttribute("question", questionService.getQuestion(session, ref))
         sessions.closeInput(session)
+        model.addAttribute("roundData", session.getRoundData(ref))
         model.addAttribute("nextUrl", if (session.hasPlayers()) ref.toPath("/score") else ref.getBoardPath())
         return "answer"
     }

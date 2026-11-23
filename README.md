@@ -8,7 +8,7 @@ Built with Kotlin, Spring Boot and Thymeleaf. The UI is in German.
 
 - **Quizzes from text files**: write boards in a simple `.txt` format and upload them together with the images they use.
 - **Join with a code**: every quiz gets a 6-digit code; participants enter it and a name at `/join`.
-- **Phone input**: participants' phones unlock the moment the host opens a question. Depending on the question, they buzz or type in an answer, once per question. The order appears live on the big screen, and typed answers show up on the scoring screen.
+- **Phone input**: participants' phones unlock the moment the host opens a question. Depending on the question, they buzz, type in an answer, or sort values together. The order appears live on the big screen, and typed answers show up on the scoring screen.
 - **Scoring**: after each answer, the host marks participants as correct (full points) or wrong (minus half the points). Several participants can score on the same question.
 - **Final scoreboard**: a podium for places 1–3 and a list of everyone else. Ties share a place, and the following places are skipped (1, 1, 3).
 - **Board editor**: create a board or edit an uploaded one in the browser, then download it as a `.txt` file.
@@ -78,11 +78,15 @@ category_2:
 
 | Field | Values |
 |---|---|
-| Question `type` | `text` (shows `text`), `img` (shows `img`), `lineup` (`text` is a comma-separated list, revealed item by item with "Aufdecken") |
-| Answer `type` | `text`, `img`, `textimage` (image and text) |
+| Question `type` | `text` (shows `text`), `img` (shows `img`), `lineup` (`text` is a comma-separated list, revealed item by item with "Aufdecken"), `sort` (participants sort values, see below) |
+| Answer `type` | `text`, `img`, `textimage` (image and text), `sort` (the correct order of a sort question; required for and only allowed with `type: sort`) |
 | `img` | File name of an uploaded image; leave it out, empty or `null` if the type doesn't need it |
 | `points` | Whole number from 0 to 100000. A wrong answer deducts half (rounded down). |
-| `input` | Optional, how participants answer: `buzzer` (default) or `text` (they type an answer that the host sees when scoring) |
+| `input` | Optional, how participants answer: `buzzer` (default), `text` (they type an answer that the host sees when scoring) or `sort` (required for and only allowed with `type: sort`) |
+| `text` for `sort` | The values in the correct order, separated by commas (so values can't contain commas). Only the start value is shown at first. |
+| `start` | For `sort`: one of the values, shown in the middle of the host screen at the start |
+
+**Sort questions**: the host screen shows the start value; what to sort by is up to the host or the category name. Every participant sees the remaining values in random order, picks one, chooses left or right, and then the placed value to put it next to. A placement is correct if it fits between its neighbours in the correct order, so with 1, 3, 5, 11, 20 placed, 7 can go between 5 and 11, and values that belong further in can still be added later. Correct placements appear live on the host screen. Participants can place as many values as they like, in any order. The question screen never shows the solution. The first wrong placement ends the round for everyone, and the host screen switches to the answer screen: the correct order with the wrong value in red. The same happens with "Alles richtig sortiert!" once every value is placed. "Weiter" on the question screen ends the round early and shows the correct order without a verdict. From the answer screen, "Weiter" leads to the scoring screen, where each participant's placements are listed, e.g. "11 ✔, 3 ✘". In the editor, choosing the type "Sortieren" sets the input and answer to match automatically.
 
 Errors in a file are reported on upload with the file name and line number.
 
@@ -253,12 +257,15 @@ How participants answer is set per question with `input:` and declared in `EInpu
 - `key` (the word in board files) and `label` (shown in the editor and on the big screen).
 - `maxLength`, the longest value it accepts. A buzzer has no value (`maxLength` 0). A type with a value only accepts valid submissions, and the scoring screen shows each participant's value.
 - `fields`, content fields the question must have for this input, e.g. answer options. The parser and the editor reject questions without them, and the editor shows these fields on the question form.
+- `oncePerPlayer`, whether each participant can submit only once per question (default) or several times, like when sorting.
 - `readValue(value, question)` checks a submission and returns the value to store, or `null` to reject it. By default it trims the value and cuts it to `maxLength`; a type overrides it for its own rules, like "must be a number" or "must be one of the options".
 - `getPlayerData(question)` returns data the phones need, e.g. the options to choose from. It is sent to every participant, so it must never contain the answer.
+- `startRound(question)` creates the `InputRound` that receives the submissions of one question. The default `SimpleRound` uses `readValue` and `getPlayerData` and covers every input type without state of its own. A type whose submissions depend on each other overrides it, like `SortRound`: its `accept` decides on each submission with what has been placed so far, `getHostData` is sent to the host's page as `inputData` (the question fragment listens for the `hoststate` event the live panel dispatches and only reacts if `questionPath` is its own question), and `isFinished` closes the input for everyone. The answer page gets the same data of its question as `roundData`, so it can show the result. Like `getPlayerData`, `getHostData` is visible on the projected question screen, so it must not contain the solution either.
+- A question type can require an input type and an answer type with `input` and `answer` in `EQuestionTypes`, like `sort`. These then only work with that question type, and the editor sets them automatically when the question type is chosen.
 
 The participant page contains one section per input type and shows the one of the current question. Each section comes from `templates/inputs/<key>.html` and registers itself with `registerInput(key, setup)`:
 
-- `setup(section, submit)` runs once. `section` is the element holding the fragment; `submit(value)` sends a submission (without a value for a buzzer) and updates the page with the answer.
+- `setup(section, submit, refresh)` runs once. `section` is the element holding the fragment; `submit(value)` sends a submission (without a value for a buzzer) and updates the page with the answer; `refresh()` renders the last state again, for steps that only happen on the phone, like picking a value before placing it.
 - It returns `render(state)`, called on every update. `state` holds `inputKey`, `inputData` (from `getPlayerData`), `inputOpen`, `submitted`, `position`, `value` and `score`. `render` updates the section and returns the status text, or `null` for "Warte auf die nächste Frage".
 
 To add an input type, e.g. multiple choice:

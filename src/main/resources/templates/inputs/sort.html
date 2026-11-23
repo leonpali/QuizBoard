@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <div th:fragment="content" class="sort-input">
+        <div class="choice-list" data-step="item"></div>
+        <div class="choice-list" data-step="side">
+            <button class="choice-button" data-side="left">← Links von …</button>
+            <button class="choice-button" data-side="right">Rechts von … →</button>
+        </div>
+        <div class="choice-list" data-step="reference"></div>
+        <button class="sort-back" hidden>Zurück</button>
+        <script th:attr="nonce=${cspNonce}">
+            registerInput('sort', (section, submit, refresh) => {
+                const steps = [...section.querySelectorAll('[data-step]')];
+                const items = section.querySelector('[data-step="item"]');
+                const references = section.querySelector('[data-step="reference"]');
+                const back = section.querySelector('.sort-back');
+                let item = null;
+                let side = null;
+
+                function choice(text, onClick) {
+                    const button = document.createElement('button');
+                    button.className = 'choice-button';
+                    button.textContent = text;
+                    button.addEventListener('click', onClick);
+                    return button;
+                }
+
+                section.querySelectorAll('[data-side]').forEach(button => button.addEventListener('click', () => {
+                    side = button.dataset.side;
+                    refresh();
+                }));
+                back.addEventListener('click', () => {
+                    if (side) side = null;
+                    else item = null;
+                    refresh();
+                });
+
+                return state => {
+                    const data = state.inputData;
+                    const playing = state.inputOpen && !data.finished && Array.isArray(data.remaining);
+                    if (!playing || !data.remaining.includes(item)) {
+                        item = null;
+                        side = null;
+                    }
+                    const step = !playing ? null : item === null ? 'item' : side === null ? 'side' : 'reference';
+                    steps.forEach(element => element.hidden = element.dataset.step !== step);
+                    back.hidden = step === null || step === 'item';
+
+                    if (step === 'item') {
+                        items.replaceChildren(...data.remaining.map(text => choice(text, () => {
+                            item = text;
+                            refresh();
+                        })));
+                        return 'Wähle einen Wert zum Einsortieren';
+                    }
+                    if (step === 'side') return '„' + item + '“ links oder rechts einsortieren?';
+                    if (step === 'reference') {
+                        references.replaceChildren(...data.placed.map(text => choice(text, () => {
+                            const placement = [item, side, text].join(',');
+                            item = null;
+                            side = null;
+                            submit(placement);
+                        })));
+                        return '„' + item + '“ ' + (side === 'left' ? 'links' : 'rechts') + ' von welchem Wert?';
+                    }
+                    if (data.finished) return data.failed ? 'Falsch einsortiert – die Runde ist vorbei' : 'Alles richtig sortiert!';
+                    return null;
+                };
+            });
+        </script>
+    </div>
+</body>
+</html>

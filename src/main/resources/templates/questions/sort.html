@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <div th:fragment="content" id="sort-question" th:attr="data-path=${ref.toPath('')},data-answer=${ref.toPath('/answer')}">
+        <link rel="stylesheet" th:href="@{/css/sort.css}">
+        <div id="sort-row" class="sort-row">
+            <span class="sort-item" th:text="${question.getValue('start')}">5</span>
+        </div>
+        <script th:attr="nonce=${cspNonce}">
+            (() => {
+                const container = document.getElementById('sort-question');
+                const row = document.getElementById('sort-row');
+
+                document.addEventListener('hoststate', e => {
+                    if (e.detail.questionPath !== container.dataset.path) return;
+                    const data = e.detail.inputData;
+                    if (data.finished) {
+                        location.href = container.dataset.answer;
+                        return;
+                    }
+                    row.replaceChildren(...data.placed.map(text => {
+                        const span = document.createElement('span');
+                        span.className = 'sort-item';
+                        span.textContent = text;
+                        return span;
+                    }));
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

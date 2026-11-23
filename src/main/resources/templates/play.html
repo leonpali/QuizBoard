@@ -7,7 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/play.css}" />
     <script th:attr="nonce=${cspNonce}">
         const inputSetups = new Map();
-        // setup(section, submit) returns render(state), which updates the section and returns a status text or null
+        // setup(section, submit, refresh) returns render(state), which updates the section and returns a status text or null
         function registerInput(key, setup) {
             inputSetups.set(key, setup);
         }
@@ -31,9 +31,15 @@
         const status = document.getElementById('status');
         const score = document.getElementById('score');
         const sections = [...document.querySelectorAll('[data-input]')];
-        const renderers = new Map(sections.map(section => [section.dataset.input, inputSetups.get(section.dataset.input)(section, submit)]));
+        const renderers = new Map(sections.map(section => [section.dataset.input, inputSetups.get(section.dataset.input)(section, submit, refresh)]));
+        let lastState = null;
+
+        function refresh() {
+            if (lastState) render(lastState);
+        }
 
         function render(state) {
+            lastState = state;
             score.textContent = state.score + ' Punkte';
             sections.forEach(section => section.hidden = section.dataset.input !== state.inputKey);
             status.textContent = renderers.get(state.inputKey)(state) ?? 'Warte auf die nächste Frage';

@@ -11,8 +11,10 @@ import projects.kotlin.quizabfahrt.model.ContentException
 import projects.kotlin.quizabfahrt.model.ContentField
 import projects.kotlin.quizabfahrt.model.ContentType
 import projects.kotlin.quizabfahrt.model.EAnswerTypes
+import projects.kotlin.quizabfahrt.model.EInputTypes
 import projects.kotlin.quizabfahrt.model.EQuestionTypes
 import projects.kotlin.quizabfahrt.model.Question
+import projects.kotlin.quizabfahrt.model.QuestionContent
 import projects.kotlin.quizabfahrt.model.QuestionSetting
 import projects.kotlin.quizabfahrt.model.QuestionSettings
 import projects.kotlin.quizabfahrt.model.SettingException
@@ -115,7 +117,7 @@ class BoardEditorService(private val compiler: CompilationEngine) {
         change(draft) {
             val question = draft.getQuestion(categoryIndex, questionIndex)
             val changed = try {
-                question.copy(content = buildContent<EQuestionTypes>(content), settings = buildSettings(settings))
+                fitCompanions(question, buildContent<EQuestionTypes>(content), buildSettings(settings))
             } catch (e: ContentException) {
                 throw BoardEditorException(e.message.orEmpty())
             }
@@ -166,9 +168,23 @@ class BoardEditorService(private val compiler: CompilationEngine) {
 
     private fun newQuestion(points: Int) = Question(
         Content.of(EQuestionTypes.TEXT, mapOf(ContentField.TEXT to "Neue Frage")),
-        Content.of(EAnswerTypes.TEXT, mapOf(ContentField.TEXT to "Antwort")),
+        newAnswer(),
         QuestionSettings.of(mapOf(QuestionSetting.Points.key to points.toString())),
     )
+
+    private fun newAnswer() = Content.of(EAnswerTypes.TEXT, mapOf(ContentField.TEXT to "Antwort"))
+
+    // The form can't know which input and answer a question type requires, so they are set to fit it
+    private fun fitCompanions(question: Question, content: QuestionContent, settings: QuestionSettings): Question {
+        val type = content.type
+        val input = type.input ?: settings[QuestionSetting.Input].takeUnless(EQuestionTypes::reservesInput) ?: EInputTypes.DEFAULT
+        val answer = when {
+            type.answer != null -> question.answer.takeIf { it.type == type.answer } ?: Content.of(type.answer, emptyMap())
+            EQuestionTypes.reservesAnswer(question.answer.type) -> newAnswer()
+            else -> question.answer
+        }
+        return question.copy(content = content, answer = answer, settings = settings.with(QuestionSetting.Input, input))
+    }
 
     private fun buildSettings(input: SettingsInput): QuestionSettings = try {
         QuestionSettings.of(input.values)

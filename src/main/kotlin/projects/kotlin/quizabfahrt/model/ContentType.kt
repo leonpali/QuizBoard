@@ -16,6 +16,8 @@ interface UsesFields : KeyedType {
 
 interface ContentType : UsesFields {
     val hint: String?
+
+    fun validate(values: Map<ContentField, String>) {}
 }
 
 inline fun <reified T> typeOf(key: String?): T? where T : Enum<T>, T : KeyedType =

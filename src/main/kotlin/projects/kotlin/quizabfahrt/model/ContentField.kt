@@ -8,7 +8,8 @@ enum class ContentField(
     val isMultiline: Boolean = false,
 ) {
     TEXT("text", "Text", maxLength = 1000, isMultiline = true),
-    IMAGE("img", "Bild", maxLength = 100, extensions = listOf("jpg", "jpeg", "png", "gif", "webp", "avif", "bmp"));
+    IMAGE("img", "Bild", maxLength = 100, extensions = listOf("jpg", "jpeg", "png", "gif", "webp", "avif", "bmp")),
+    START("start", "Startwert", maxLength = 100);
 
     val isFile: Boolean get() = extensions.isNotEmpty()
 

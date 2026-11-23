@@ -126,6 +126,19 @@ class CompilationEngineTest {
     }
 
     @Test
+    fun `sort questions are checked when parsing`() {
+        val sort = "type: sort\ntext: 1, 3, 5\nstart: 3\npoints: 100\n%sanswer:\ntype: sort"
+
+        val question = parseLenient(board(sort.format("input: sort\n"))).categories.single().questions.single()
+        assertEquals(listOf("1", "3", "5"), question.getList("text"))
+        assertEquals("Board_1.txt, Zeile 4: Frage: Der Fragetyp „Sortieren“ braucht die Eingabe „Sortieren“", parseError(board(sort.format(""))))
+        assertEquals(
+            "Board_1.txt, Zeile 4: Frage: „Startwert“ muss einer der Werte sein",
+            parseError(board(sort.format("input: sort\n").replace("start: 3", "start: 4"))),
+        )
+    }
+
+    @Test
     fun `a question without answer section is rejected`() {
         assertContains(parseError(board("type: text\ntext: Frage\npoints: 100") + "\nquestion_2:"), "'answer:' erwartet, gefunden: 'question_2:'")
     }

@@ -2,6 +2,7 @@ package projects.kotlin.quizabfahrt.application.session
 
 import projects.kotlin.quizabfahrt.model.Board
 import projects.kotlin.quizabfahrt.model.EInputTypes
+import projects.kotlin.quizabfahrt.model.InputRound
 import projects.kotlin.quizabfahrt.model.Question
 import projects.kotlin.quizabfahrt.model.QuestionRef
 import java.nio.file.Path
@@ -64,10 +65,10 @@ class QuizSession(
 
     @Synchronized
     fun getScoringRows(ref: QuestionRef): List<ScoringRow> {
-        val submissions = input.getSubmissions(ref)
-        val submitted = submissions.mapIndexed { index, it -> getScoringRow(ref, it.player, index + 1, it.value) }
-        val waiting = players.values.filter { player -> submissions.none { it.player == player } }
-        return submitted + waiting.map { getScoringRow(ref, it, null, null) }
+        val answers = input.getAnswers(ref)
+        val answered = answers.mapIndexed { index, it -> getScoringRow(ref, it.player, index + 1, it.value) }
+        val waiting = players.values.filter { player -> answers.none { it.player == player } }
+        return answered + waiting.map { getScoringRow(ref, it, null, null) }
     }
 
     @Synchronized
@@ -75,14 +76,16 @@ class QuizSession(
         code = code,
         players = getPlayerScores(),
         inputLabel = input.type.label,
+        questionPath = input.getCurrentRef()?.toPath(),
+        inputData = input.getHostData(),
         inputOpen = input.isOpen,
-        submissions = input.getCurrentSubmissions().map { it.player.name },
+        submissions = input.getCurrentAnswers().map { it.player.name },
     )
 
     @Synchronized
     fun getPlayerState(player: Player): PlayerState {
-        val submissions = input.getCurrentSubmissions()
-        val index = submissions.indexOfFirst { it.player == player }
+        val answers = input.getCurrentAnswers()
+        val index = answers.indexOfFirst { it.player == player }
         return PlayerState(
             name = player.name,
             score = scores.getScore(player),
@@ -91,9 +94,12 @@ class QuizSession(
             inputOpen = input.isOpen,
             submitted = index >= 0,
             position = if (index >= 0) index + 1 else null,
-            value = submissions.getOrNull(index)?.value,
+            value = answers.getOrNull(index)?.value,
         )
     }
+
+    @Synchronized
+    fun getRoundData(ref: QuestionRef): Map<String, Any?> = input.getHostData(ref)
 
     @Synchronized
     fun getRanking(): List<RankedPlayer> {
@@ -112,9 +118,12 @@ class QuizSession(
 
 private data class Submission(val player: Player, val value: String?)
 
+private data class PlayerAnswer(val player: Player, val value: String?)
+
 private class QuestionInput {
     private var currentRef: QuestionRef? = null
     private var currentQuestion: Question? = null
+    private val rounds = HashMap<QuestionRef, InputRound>()
     private val submissions = HashMap<QuestionRef, MutableList<Submission>>()
 
     val type: EInputTypes get() = currentQuestion?.input ?: EInputTypes.DEFAULT
@@ -124,28 +133,36 @@ private class QuestionInput {
     fun open(ref: QuestionRef, question: Question) {
         currentRef = ref
         currentQuestion = question
-        isOpen = true
+        isOpen = !rounds.getOrPut(ref) { question.input.startRound(question) }.isFinished
     }
 
     fun close(): Boolean = isOpen.also { isOpen = false }
 
     fun submit(player: Player, raw: String?): Boolean {
-        val ref = currentRef
-        val question = currentQuestion
-        if (!isOpen || ref == null || question == null) return false
-        val value = raw?.takeIf { type.takesValue }?.let { type.readValue(it, question) }
-        if (type.takesValue && value == null) return false
+        val ref = currentRef ?: return false
+        val round = rounds[ref] ?: return false
+        if (!isOpen) return false
         val questionSubmissions = submissions.getOrPut(ref) { mutableListOf() }
-        if (questionSubmissions.any { it.player == player }) return false
-        questionSubmissions.add(Submission(player, value))
+        if (type.oncePerPlayer && questionSubmissions.any { it.player == player }) return false
+        val accepted = round.accept(raw) ?: return false
+        questionSubmissions.add(Submission(player, accepted.value))
+        if (round.isFinished) isOpen = false
         return true
     }
 
-    fun getPlayerData(): Map<String, Any> = currentQuestion?.let { type.getPlayerData(it) }.orEmpty()
+    fun getPlayerData(): Map<String, Any?> = currentRef?.let { rounds[it] }?.getPlayerData().orEmpty()
 
-    fun getSubmissions(ref: QuestionRef): List<Submission> = submissions[ref].orEmpty()
+    fun getCurrentRef(): QuestionRef? = currentRef
 
-    fun getCurrentSubmissions(): List<Submission> = currentRef?.let(::getSubmissions).orEmpty()
+    fun getHostData(): Map<String, Any?> = currentRef?.let(::getHostData).orEmpty()
+
+    fun getHostData(ref: QuestionRef): Map<String, Any?> = rounds[ref]?.getHostData().orEmpty()
+
+    fun getAnswers(ref: QuestionRef): List<PlayerAnswer> = submissions[ref].orEmpty()
+        .groupBy { it.player }
+        .map { (player, submitted) -> PlayerAnswer(player, submitted.mapNotNull { it.value }.joinToString(", ").ifEmpty { null }) }
+
+    fun getCurrentAnswers(): List<PlayerAnswer> = currentRef?.let(::getAnswers).orEmpty()
 }
 
 private data class QuestionResult(val outcome: Outcome, val points: Int)
@@ -176,6 +193,8 @@ data class HostState(
     val code: String,
     val players: List<PlayerScore>,
     val inputLabel: String,
+    val questionPath: String?,
+    val inputData: Map<String, Any?>,
     val inputOpen: Boolean,
     val submissions: List<String>,
 )
@@ -184,7 +203,7 @@ data class PlayerState(
     val name: String,
     val score: Int,
     val inputKey: String,
-    val inputData: Map<String, Any>,
+    val inputData: Map<String, Any?>,
     val inputOpen: Boolean,
     val submitted: Boolean,
     val position: Int?,

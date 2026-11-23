@@ -228,6 +228,34 @@ class QuizFlowTest {
     }
 
     @Test
+    fun `sort questions place values live and show the order with the mistake on the answer screen`() {
+        val board = String(boardFile("Board_1.txt", "Kat").bytes)
+            .replaceFirst("type: text\n    text: Kat Frage 1", "type: sort\n    text: 1, 3, 5, 11\n    start: 5\n    input: sort")
+            .replaceFirst("type: text\n        text: Kat Antwort 1\n        img: null", "type: sort")
+        val quiz = createQuiz(MockMultipartFile("boards", "Board_1.txt", "text/plain", board.toByteArray()))
+        val anna = join(quiz, "Anna")
+
+        openQuestion(quiz, 1)
+        val question = page(q(1), quiz.host)
+        assertEquals(1, Regex("class=\"sort-item\"").findAll(question).count())
+        assertContains(question, "data-answer=\"/board/1/category/1/question/1/answer\"")
+        assertContains(submit(anna, "11,right,5"), "\"placed\":[\"5\",\"11\"]")
+        assertContains(submit(anna, "3,left,5"), "\"remaining\":[\"1\"]")
+        assertContains(submit(anna, "1,right,3"), "\"failed\":true")
+
+        val host = mockMvc.get("/host/events") { cookie(quiz.host) }.andReturn().response.contentAsString
+        assertContains(host, "\"questionPath\":\"/board/1/category/1/question/1\"")
+        assertContains(host, "\"finished\":true")
+        assertFalse("solution" in host)
+
+        val answer = page("${q(1)}/answer", quiz.host)
+        assertContains(answer, "war falsch einsortiert")
+        val items = Regex("<span class=\"sort-item([^\"]*)\">([^<]*)</span>").findAll(answer).map { it.groupValues[2] + it.groupValues[1] }.toList()
+        assertEquals(listOf("1 wrong", "3", "5", "11"), items)
+        assertContains(page("${q(1)}/score", quiz.host), "<td class=\"value\">11 ✔, 3 ✔, 1 ✘</td>")
+    }
+
+    @Test
     fun `the participant page contains every input type`() {
         val quiz = createQuiz()
         val play = page("/play", join(quiz, "Anna"))

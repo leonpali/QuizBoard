@@ -14,6 +14,7 @@
 
                 events.addEventListener('state', e => {
                     const state = JSON.parse(e.data);
+                    document.dispatchEvent(new CustomEvent('hoststate', { detail: state }));
                     panel.hidden = state.players.length === 0;
                     status.textContent = state.inputLabel + (state.inputOpen ? ' offen' : ' geschlossen');
                     status.classList.toggle('open', state.inputOpen);
