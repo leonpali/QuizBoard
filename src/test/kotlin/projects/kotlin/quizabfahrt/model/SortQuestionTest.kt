@@ -20,7 +20,8 @@ class SortQuestionTest {
         QuestionSettings.of(mapOf("points" to "100", "input" to input)),
     )
 
-    private fun SortRound.place(item: String, side: String, reference: String): Accepted? = accept("$item,$side,$reference")
+    private fun SortRound.place(item: String, side: String, reference: String): Accepted? =
+        accept(mapOf("item" to item, "side" to side, "reference" to reference))
 
     @Test
     fun `values need at least two entries, no duplicates and the start value among them`() {
@@ -99,8 +100,10 @@ class SortQuestionTest {
     fun `invalid placements are rejected without ending the round`() {
         val round = SortRound(question())
 
-        listOf("13,left,5", "11,left,7", "11,above,5", "11,left", "", "5,left,5").forEach { assertNull(round.accept(it), it) }
-        assertNull(round.accept(null))
+        listOf(listOf("13", "left", "5"), listOf("11", "left", "7"), listOf("11", "above", "5"), listOf("5", "left", "5"))
+            .forEach { (item, side, reference) -> assertNull(round.place(item, side, reference), "$item $side $reference") }
+        assertNull(round.accept(mapOf("item" to "11", "side" to "left")))
+        assertNull(round.accept(emptyMap()))
         round.place("11", "right", "5")
         assertNull(round.place("11", "left", "5"))
         assertFalse(round.isFinished)

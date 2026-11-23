@@ -37,8 +37,6 @@ data class Question(val content: QuestionContent, val answer: AnswerContent, val
 
     fun getInputLabel(): String = input.label
 
-    fun hasInputValues(): Boolean = input.takesValue
-
     fun getValue(key: String): String? = content.getValue(key)
 
     fun getList(key: String): List<String> = content.getList(key)

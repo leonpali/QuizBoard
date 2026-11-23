@@ -15,7 +15,7 @@
                     e.preventDefault();
                     if (field.value.trim() === '') return;
                     field.disabled = send.disabled = true;
-                    submit(field.value);
+                    submit({ value: field.value });
                 });
 
                 return state => {

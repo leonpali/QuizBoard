@@ -45,8 +45,9 @@
             status.textContent = renderers.get(state.inputKey)(state) ?? 'Warte auf die nächste Frage';
         }
 
-        async function submit(value) {
-            const body = value === undefined ? undefined : new URLSearchParams({ value });
+        // fields are sent as form fields, e.g. { value: 'Paris' }; without fields the submission is empty, like a buzz
+        async function submit(fields) {
+            const body = fields === undefined ? undefined : new URLSearchParams(fields);
             const response = await fetch('/play/submit', { method: 'POST', body });
             if (!response.ok) {
                 ended('Das Quiz ist nicht mehr verfügbar.');

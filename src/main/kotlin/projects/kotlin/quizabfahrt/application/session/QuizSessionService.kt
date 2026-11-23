@@ -115,8 +115,8 @@ class QuizSessionService(
         if (session.closeInput()) events.publishEvent(SessionChangedEvent(session))
     }
 
-    fun submit(session: QuizSession, player: Player, value: String?): PlayerState {
-        if (session.submit(player, value)) events.publishEvent(SessionChangedEvent(session))
+    fun submit(session: QuizSession, player: Player, fields: Map<String, String>): PlayerState {
+        if (session.submit(player, fields)) events.publishEvent(SessionChangedEvent(session))
         return session.getPlayerState(player)
     }
 

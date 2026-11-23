@@ -11,10 +11,13 @@ data class SortPlayerData(val remaining: List<String>, val placed: List<String>,
 data class SortHostData(val placed: List<String>, val finished: Boolean, val complete: Boolean, val wrong: String?) : RoundData
 
 interface InputRound {
-    val isFinished: Boolean
+    val isFinished: Boolean get() = false
 
-    // Returns what to record for the submitting participant, or null to reject the submission
-    fun accept(raw: String?): Accepted?
+    // Whether a participant can submit more than once per question
+    val allowsRepeats: Boolean get() = false
+
+    // Gets the form fields the phone sent, returns what to record for the participant or null to reject the submission
+    fun accept(fields: Map<String, String>): Accepted?
 
     // Sent to the participants' phones, so it must never contain the answer
     fun getPlayerData(): RoundData? = null
@@ -23,15 +26,20 @@ interface InputRound {
     fun getHostData(): RoundData? = null
 }
 
-class SimpleRound(private val type: EInputTypes, private val question: Question) : InputRound {
-    override val isFinished = false
+class BuzzRound : InputRound {
+    override fun accept(fields: Map<String, String>) = Accepted(null)
+}
 
-    override fun accept(raw: String?): Accepted? {
-        if (!type.takesValue) return Accepted(null)
-        return raw?.let { type.readValue(it, question) }?.let(::Accepted)
-    }
+// For inputs that send one value; read returns the value to record, or null if it isn't a valid answer
+class ValueRound(private val playerData: RoundData? = null, private val read: (String) -> String?) : InputRound {
+    override fun accept(fields: Map<String, String>) = fields["value"]?.let(read)?.let(::Accepted)
 
-    override fun getPlayerData() = type.getPlayerData(question)
+    override fun getPlayerData() = playerData
+}
+
+private enum class Side(val key: String, val offset: Int) {
+    LEFT("left", 0),
+    RIGHT("right", 1),
 }
 
 class SortRound(question: Question) : InputRound {
@@ -42,15 +50,14 @@ class SortRound(question: Question) : InputRound {
 
     override val isFinished get() = wrong != null || placed.size == solution.size
 
-    // Expects "item,left,reference" or "item,right,reference"; values can't contain commas, they separate the list
-    override fun accept(raw: String?): Accepted? {
-        val (item, side, reference) = raw?.split(",")?.map { it.trim() }?.takeIf { it.size == 3 } ?: return null
+    override val allowsRepeats = true
+
+    override fun accept(fields: Map<String, String>): Accepted? {
+        val item = fields["item"] ?: return null
+        val reference = fields["reference"] ?: return null
+        val side = Side.entries.firstOrNull { it.key == fields["side"] } ?: return null
         if (isFinished || item !in shuffled || item in placed || reference !in placed) return null
-        val index = placed.indexOf(reference) + when (side) {
-            "left" -> 0
-            "right" -> 1
-            else -> return null
-        }
+        val index = placed.indexOf(reference) + side.offset
         val fits = fitsAt(item, index)
         if (fits) placed.add(index, item) else wrong = item
         return Accepted(item, correct = fits)

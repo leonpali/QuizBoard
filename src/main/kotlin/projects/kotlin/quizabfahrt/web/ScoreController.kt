@@ -22,7 +22,9 @@ class ScoreController(private val questionService: QuestionService, private val 
 
         model.addAttribute("ref", ref)
         model.addAttribute("question", question)
-        model.addAttribute("rows", session.getScoringRows(ref))
+        val rows = session.getScoringRows(ref)
+        model.addAttribute("rows", rows)
+        model.addAttribute("hasValues", rows.any { it.hasValues() })
         return "score"
     }
 

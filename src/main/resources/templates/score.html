@@ -14,7 +14,7 @@
                 <tr>
                     <th>#</th>
                     <th>Name</th>
-                    <th th:if="${question.hasInputValues()}">Eingabe</th>
+                    <th th:if="${hasValues}">Eingabe</th>
                     <th>Stand</th>
                     <th></th>
                 </tr>
@@ -23,7 +23,7 @@
                 <tr th:each="row : ${rows}">
                     <td class="position" th:text="${row.position} ? ${row.position} + '.' : ''">1.</td>
                     <td class="name" th:text="${row.name}">Name</td>
-                    <td class="value" th:if="${question.hasInputValues()}">
+                    <td class="value" th:if="${hasValues}">
                         <span th:each="entry : ${row.values}" class="entry"
                               th:classappend="${entry.isCorrect()} ? 'correct' : (${entry.isWrong()} ? 'wrong' : '')"
                               th:text="${entry.value} + (${entry.isCorrect()} ? ' ✔' : '') + (${entry.isWrong()} ? ' ✘' : '')">Antwort</span>

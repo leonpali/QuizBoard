@@ -95,7 +95,7 @@ test('sorting walks through value, side and reference and sends them together', 
     page.press('11');
     await page.settle();
 
-    assert.deepEqual(page.requests.map(request => request.body), ['value=7%2Cleft%2C11']);
+    assert.deepEqual(page.requests.map(request => request.body), ['item=7&side=left&reference=11']);
     assert.deepEqual(page.buttons(), ['3', '20']);
 });
 

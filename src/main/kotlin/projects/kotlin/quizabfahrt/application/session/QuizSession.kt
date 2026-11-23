@@ -56,7 +56,7 @@ class QuizSession(
     fun isAsked(ref: QuestionRef): Boolean = ref in askedQuestions
 
     @Synchronized
-    fun submit(player: Player, value: String?): Boolean = input.submit(player, value)
+    fun submit(player: Player, fields: Map<String, String>): Boolean = input.submit(player, fields)
 
     @Synchronized
     fun toggleResult(ref: QuestionRef, playerId: Int, outcome: Outcome, question: Question) {
@@ -139,13 +139,13 @@ private class QuestionInput {
 
     fun close(): Boolean = isOpen.also { isOpen = false }
 
-    fun submit(player: Player, raw: String?): Boolean {
+    fun submit(player: Player, fields: Map<String, String>): Boolean {
         val ref = currentRef ?: return false
         val round = rounds[ref] ?: return false
         if (!isOpen) return false
         val questionSubmissions = submissions.getOrPut(ref) { mutableListOf() }
-        if (type.oncePerPlayer && questionSubmissions.any { it.player == player }) return false
-        val accepted = round.accept(raw) ?: return false
+        if (!round.allowsRepeats && questionSubmissions.any { it.player == player }) return false
+        val accepted = round.accept(fields) ?: return false
         questionSubmissions.add(Submission(player, accepted.value, accepted.correct))
         if (round.isFinished) isOpen = false
         return true
@@ -219,6 +219,8 @@ data class ScoringRow(
     val outcome: Outcome?,
     val score: Int,
 ) {
+    fun hasValues() = values.isNotEmpty()
+
     fun isCorrect() = outcome == Outcome.CORRECT
 
     fun isWrong() = outcome == Outcome.WRONG

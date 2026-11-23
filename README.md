@@ -255,31 +255,40 @@ Missing or invalid values are reported with the setting's label, in the editor a
 How participants answer is set per question with `input:` and declared in `EInputTypes`:
 
 - `key` (the word in board files) and `label` (shown in the editor and on the big screen).
-- `maxLength`, the longest value it accepts. A buzzer has no value (`maxLength` 0). A type with a value only accepts valid submissions, and the scoring screen shows each participant's value.
 - `fields`, content fields the question must have for this input, e.g. answer options. The parser and the editor reject questions without them, and the editor shows these fields on the question form.
-- `oncePerPlayer`, whether each participant can submit only once per question (default) or several times, like when sorting.
-- `readValue(value, question)` checks a submission and returns the value to store, or `null` to reject it. By default it trims the value and cuts it to `maxLength`; a type overrides it for its own rules, like "must be a number" or "must be one of the options".
-- `getPlayerData(question)` returns data the phones need, e.g. the options to choose from, as a data class implementing `RoundData`. It is sent to every participant as JSON, its property names become the keys the page script reads, and it must never contain the answer.
-- `startRound(question)` creates the `InputRound` that receives the submissions of one question. The default `SimpleRound` uses `readValue` and `getPlayerData` and covers every input type without state of its own. A type whose submissions depend on each other overrides it, like `SortRound`: its `accept` decides on each submission with what has been placed so far and returns the value with whether it was correct (the scoring screen shows ✔ or ✘), `getHostData` is sent to the host's page as `inputData` (a question fragment includes `/js/host-events.js`, which opens the live stream once per page, listens for its `hoststate` events and only reacts if `questionPath` is its own question), and `isFinished` closes the input for everyone. The answer page gets the same data of its question as `roundData` (`null` if the question was never opened), so it can show the result, e.g. `roundData?.getWrong()`. Both return typed data classes (`SortPlayerData`, `SortHostData`). Like `getPlayerData`, `getHostData` is visible on the projected question screen, so it must not contain the solution either.
-- A question type can require an input type and an answer type with `input` and `answer` in `EQuestionTypes`, like `sort`. These then only work with that question type, and the editor sets them automatically when the question type is chosen.
+- `maxLength`, only for inputs that take typed text; the text fragment uses it for its input field.
+- `startRound(question)`, the only behaviour an input type has. It creates the `InputRound` that receives all submissions of one question.
+
+An `InputRound` decides everything about submitting:
+
+- `accept(fields)` gets the form fields the phone sent and returns what to record for the participant, or `null` to reject the submission. The recorded value can say whether it was correct, then the scoring screen shows ✔ or ✘ next to it. The scoring screen shows the "Eingabe" column whenever a participant has a recorded value.
+- `allowsRepeats`, whether a participant can submit more than once per question (default: once).
+- `isFinished`, when true the input closes for everyone.
+- `getPlayerData()` returns data the phones need, e.g. the options to choose from, and `getHostData()` data for the host's question screen. Both are data classes implementing `RoundData`, sent as JSON whose keys are their property names. Both are visible to everyone (the host screen is projected), so they must never contain the answer.
+
+Two ready-made rounds cover input types without state of their own: `BuzzRound` records an empty submission, and `ValueRound(playerData) { value -> … }` reads the field `value` and records what the function returns, or rejects it on `null`. Inputs whose submissions depend on each other get their own round, like `SortRound`. Its `getHostData` reaches the host's page as `inputData`: a question fragment includes `/js/host-events.js`, which opens the live stream once per page, listens for its `hoststate` events and only reacts if `questionPath` is its own question. The answer page gets the same data of its question as `roundData` (`null` if the question was never opened), e.g. `roundData?.getWrong()`.
+
+A question type can require an input type and an answer type with `input` and `answer` in `EQuestionTypes`, like `sort`. These then only work with that question type, and the editor sets them automatically when the question type is chosen.
 
 The participant page contains one section per input type and shows the one of the current question. Each section comes from `templates/inputs/<key>.html` and registers itself with `registerInput(key, setup)`:
 
-- `setup(section, submit, refresh)` runs once. `section` is the element holding the fragment; `submit(value)` sends a submission (without a value for a buzzer) and updates the page with the answer; `refresh()` renders the last state again, for steps that only happen on the phone, like picking a value before placing it.
+- `setup(section, submit, refresh)` runs once. `section` is the element holding the fragment; `submit(fields)` sends the given form fields, e.g. `submit({ value: 'Paris' })` or `submit()` for a buzz, and updates the page with the answer; `refresh()` renders the last state again, for steps that only happen on the phone, like picking a value before placing it.
 - It returns `render(state)`, called on every update. `state` holds `inputKey`, `inputData` (from `getPlayerData`), `inputOpen`, `submitted`, `position`, `value` and `score`. `render` updates the section and returns the status text, or `null` for "Warte auf die nächste Frage".
 
 To add an input type, e.g. multiple choice:
 
 1. If it needs a new kind of field, add it to `ContentField`, e.g. `OPTIONS("options", "Antwortmöglichkeiten", maxLength = 1000)`.
-2. Add the type to `EInputTypes` and override what it needs:
+2. Add the type to `EInputTypes` with its round:
    ```kotlin
-   CHOICE("choice", "Auswahl", maxLength = 100, fields = setOf(ContentField.OPTIONS)) {
-       override fun readValue(value: String, question: Question) = getOptions(question).firstOrNull { it == value.trim() }
-       override fun getPlayerData(question: Question) = ChoiceData(getOptions(question))
+   CHOICE("choice", "Auswahl", fields = setOf(ContentField.OPTIONS)) {
+       override fun startRound(question: Question): InputRound {
+           val options = question.getList(ContentField.OPTIONS.key)
+           return ValueRound(ChoiceData(options)) { value -> options.firstOrNull { it == value.trim() } }
+       }
    }
    ```
    with `data class ChoiceData(val options: List<String>) : RoundData` next to the other round data classes.
-3. Create `templates/inputs/choice.html` with a fragment named `content`, following `inputs/text.html`, that builds its buttons from `state.inputData.options`.
-4. Describe it in the board template and in the board format table above.
+3. Create `templates/inputs/choice.html` with a fragment named `content`, following `inputs/text.html`, that builds its buttons from `state.inputData.options` and sends `submit({ value: option })`.
+4. Add tests for the fragment in `src/test/js/play.test.js`, and describe the type in the board template and in the board format table above.
 
 The board format, the editor's input dropdown and fields, the submission handling, the live panel and the scoring screen need no changes. `TypeTemplatesTest` fails if an input type has no fragment or the fragment doesn't register itself.

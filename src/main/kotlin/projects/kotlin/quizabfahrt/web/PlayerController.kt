@@ -74,10 +74,10 @@ class PlayerController(private val sessions: QuizSessionService, private val bro
 
     @PostMapping("/play/submit")
     fun submit(
-        @RequestParam(required = false) value: String?,
+        @RequestParam fields: Map<String, String>,
         @CookieValue(SessionCookies.PLAYER, required = false) playerToken: String?,
     ): ResponseEntity<PlayerState> {
         val (session, player) = sessions.findPlayer(playerToken) ?: return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
-        return ResponseEntity.ok(sessions.submit(session, player, value))
+        return ResponseEntity.ok(sessions.submit(session, player, fields))
     }
 }

@@ -88,8 +88,8 @@ class QuizFlowTest {
     private fun page(path: String, cookie: Cookie): String =
         mockMvc.get(path) { cookie(cookie) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
 
-    private fun submit(player: Cookie, value: String? = null): String =
-        mockMvc.post("/play/submit") { cookie(player); value?.let { param("value", it) } }
+    private fun submit(player: Cookie, vararg fields: Pair<String, String>): String =
+        mockMvc.post("/play/submit") { cookie(player); fields.forEach { (name, value) -> param(name, value) } }
             .andExpect { status { isOk() } }.andReturn().response.contentAsString
 
     // Question n (1-based) of the first category on the first board
@@ -216,14 +216,14 @@ class QuizFlowTest {
         join(quiz, "Ben")
 
         openQuestion(quiz, 1)
-        assertContains(submit(anna, "Paris"), "\"value\":\"Paris\"")
+        assertContains(submit(anna, "value" to "Paris"), "\"value\":\"Paris\"")
 
         val scoring = page("/board/1/category/1/question/1/score", quiz.host)
         assertContains(scoring, "<span class=\"entry\">Paris</span>")
         assertTrue(scoring.indexOf("Anna") < scoring.indexOf("Ben"))
 
         openQuestion(quiz, 2)
-        assertContains(submit(anna, "ignored"), "\"value\":null")
+        assertContains(submit(anna, "value" to "ignored"), "\"value\":null")
         assertFalse("class=\"value\"" in page("/board/1/category/1/question/2/score", quiz.host))
     }
 
@@ -242,9 +242,9 @@ class QuizFlowTest {
         val question = page(q(1), quiz.host)
         assertEquals(1, Regex("class=\"sort-item\"").findAll(question).count())
         assertContains(question, "data-answer=\"/board/1/category/1/question/1/answer\"")
-        assertContains(submit(anna, "11,right,5"), "\"placed\":[\"5\",\"11\"]")
-        assertContains(submit(anna, "3,left,5"), "\"remaining\":[\"1\"]")
-        assertContains(submit(anna, "1,right,3"), "\"failed\":true")
+        assertContains(submit(anna, "item" to "11", "side" to "right", "reference" to "5"), "\"placed\":[\"5\",\"11\"]")
+        assertContains(submit(anna, "item" to "3", "side" to "left", "reference" to "5"), "\"remaining\":[\"1\"]")
+        assertContains(submit(anna, "item" to "1", "side" to "right", "reference" to "3"), "\"failed\":true")
 
         val host = mockMvc.get("/host/events") { cookie(quiz.host) }.andReturn().response.contentAsString
         assertContains(host, "\"questionPath\":\"/board/1/category/1/question/1\"")

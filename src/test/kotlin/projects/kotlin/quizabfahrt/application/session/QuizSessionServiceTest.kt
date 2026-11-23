@@ -40,6 +40,10 @@ class QuizSessionServiceTest {
         QuestionSettings.of(mapOf("points" to points.toString(), "input" to input.key)),
     )
 
+    private fun value(value: String) = mapOf("value" to value)
+
+    private fun placement(item: String, side: String, reference: String) = mapOf("item" to item, "side" to side, "reference" to reference)
+
     private fun sortQuestion() = Question(
         Content.of(EQuestionTypes.SORT, mapOf(ContentField.TEXT to "1, 3, 5, 11", ContentField.START to "5")),
         Content.of(EAnswerTypes.SORT, emptyMap()),
@@ -107,10 +111,10 @@ class QuizSessionServiceTest {
     fun `input only works while a question is open`() {
         val (_, anna) = service.join(session.code, "Anna", "1.1.1.1", null)
 
-        assertFalse(service.submit(session, anna, null).submitted)
+        assertFalse(service.submit(session, anna, emptyMap()).submitted)
 
         service.openQuestion(session, QuestionRef(0, 0, 3), question(input = EInputTypes.BUZZER))
-        assertEquals(1, service.submit(session, anna, null).position)
+        assertEquals(1, service.submit(session, anna, emptyMap()).position)
 
         service.closeInput(session)
         val state = session.getPlayerState(anna)
@@ -135,14 +139,14 @@ class QuizSessionServiceTest {
         val (_, ben) = service.join(session.code, "Ben", "1.1.1.1", null)
 
         service.openQuestion(session, QuestionRef(0, 0, 0), question(input = EInputTypes.BUZZER))
-        service.submit(session, ben, null)
-        service.submit(session, anna, null)
-        service.submit(session, ben, null)
+        service.submit(session, ben, emptyMap())
+        service.submit(session, anna, emptyMap())
+        service.submit(session, ben, emptyMap())
         assertEquals(listOf("Ben", "Anna"), session.getHostState().submissions)
 
         service.openQuestion(session, QuestionRef(0, 0, 1), question(input = EInputTypes.BUZZER))
         assertEquals(emptyList(), session.getHostState().submissions)
-        assertEquals(1, service.submit(session, anna, null).position)
+        assertEquals(1, service.submit(session, anna, emptyMap()).position)
     }
 
     @Test
@@ -152,10 +156,10 @@ class QuizSessionServiceTest {
         val ref = QuestionRef(0, 0, 0)
         service.openQuestion(session, ref, question(input = EInputTypes.TEXT))
 
-        assertFalse(service.submit(session, anna, "   ").submitted)
-        assertEquals("Paris", service.submit(session, anna, " Paris ").value)
-        assertEquals("Paris", service.submit(session, anna, "Lyon").value)
-        service.submit(session, ben, "x".repeat(500))
+        assertFalse(service.submit(session, anna, value("   ")).submitted)
+        assertEquals("Paris", service.submit(session, anna, value(" Paris ")).value)
+        assertEquals("Paris", service.submit(session, anna, value("Lyon")).value)
+        service.submit(session, ben, value("x".repeat(500)))
 
         val rows = session.getScoringRows(ref)
         assertEquals(listOf("Paris", "x".repeat(EInputTypes.TEXT.maxLength)), rows.map { row -> row.values.single().value })
@@ -170,12 +174,12 @@ class QuizSessionServiceTest {
         val ref = QuestionRef(0, 0, 0)
         service.openQuestion(session, ref, sortQuestion())
 
-        assertTrue(service.submit(session, ben, "11,right,5").submitted)
-        assertTrue(service.submit(session, ben, "1,left,5").submitted)
+        assertTrue(service.submit(session, ben, placement("11", "right", "5")).submitted)
+        assertTrue(service.submit(session, ben, placement("1", "left", "5")).submitted)
         assertEquals(listOf("1", "5", "11"), (session.getHostState().inputData as SortHostData).placed)
         assertEquals(listOf("3"), (session.getPlayerState(anna).inputData as SortPlayerData).remaining)
 
-        service.submit(session, anna, "3,right,5")
+        service.submit(session, anna, placement("3", "right", "5"))
 
         assertFalse(session.getHostState().inputOpen)
         assertEquals("3", (session.getRoundData(ref) as SortHostData).wrong)
@@ -192,7 +196,7 @@ class QuizSessionServiceTest {
         val (_, anna) = service.join(session.code, "Anna", "1.1.1.1", null)
         service.openQuestion(session, QuestionRef(0, 0, 0), question(input = EInputTypes.BUZZER))
 
-        val state = service.submit(session, anna, "Paris")
+        val state = service.submit(session, anna, value("Paris"))
 
         assertTrue(state.submitted)
         assertNull(state.value)
@@ -260,8 +264,8 @@ class QuizSessionServiceTest {
         val (_, cem) = service.join(session.code, "Cem", "1.1.1.1", null)
 
         service.openQuestion(session, QuestionRef(0, 0, 2), question(input = EInputTypes.BUZZER))
-        service.submit(session, cem, null)
-        service.submit(session, ben, null)
+        service.submit(session, cem, emptyMap())
+        service.submit(session, ben, emptyMap())
         service.toggleResult(session, QuestionRef(0, 0, 2), ben.id, Outcome.CORRECT, question(100))
 
         val rows = session.getScoringRows(QuestionRef(0, 0, 2))

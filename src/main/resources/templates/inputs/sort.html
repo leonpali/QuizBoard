@@ -57,7 +57,7 @@
                     if (step === 'side') return '„' + item + '“ links oder rechts einsortieren?';
                     if (step === 'reference') {
                         references.replaceChildren(...data.placed.map(text => choice(text, () => {
-                            const placement = [item, side, text].join(',');
+                            const placement = { item, side, reference: text };
                             item = null;
                             side = null;
                             submit(placement);
