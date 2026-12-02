@@ -19,10 +19,10 @@
                         location.href = container.dataset.answer;
                         return;
                     }
-                    row.replaceChildren(...data.placed.map(text => {
+                    row.replaceChildren(...data.row.map(entry => {
                         const span = document.createElement('span');
-                        span.className = 'sort-item';
-                        span.textContent = text;
+                        span.className = entry.wrong ? 'sort-item wrong' : 'sort-item';
+                        span.textContent = entry.value;
                         return span;
                     }));
                 });

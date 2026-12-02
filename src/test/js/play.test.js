@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { playPage, open } = require('./harness');
 
-const idle = { name: 'Anna', score: 0, inputKey: 'buzzer', inputData: null, inputOpen: false, submitted: false, position: null, value: null };
+const idle = { name: 'Anna', score: 0, inputKey: 'buzzer', inputData: null, inputOpen: false, lockedOut: false, submitted: false, position: null, value: null };
 
 function play(respond) {
     const page = open(playPage(['buzzer', 'text', 'sort']), { url: 'http://localhost/play', respond });
@@ -69,7 +69,7 @@ test('the text input sends only non-empty answers and is cleared for the next qu
 const sorting = (remaining, placed, extra = {}) => ({
     inputKey: 'sort',
     inputOpen: true,
-    inputData: { remaining, placed, finished: false, failed: false },
+    inputData: { remaining, placed, finished: false },
     ...extra,
 });
 
@@ -110,14 +110,27 @@ test('a value placed by someone else meanwhile is deselected', () => {
     assert.equal(page.status(), 'Wähle einen Wert zum Einsortieren');
 });
 
-test('a finished sort round tells whether it ended with a mistake', () => {
-    const page = play();
-    page.state(sorting([], ['1', '5'], { inputOpen: false, inputData: { remaining: ['3'], placed: ['1', '5'], finished: true, failed: true } }));
-    assert.equal(page.status(), 'Falsch einsortiert – die Runde ist vorbei');
-    assert.deepEqual(page.buttons(), []);
+test('a participant who placed a value wrong is out for the rest of the question', async () => {
+    const page = play(() => ({ ...idle, ...sorting(['7', '3'], ['5', '11']), lockedOut: true }));
+    page.state(sorting(['7', '3'], ['5', '11']));
 
-    page.state(sorting([], ['1', '3', '5'], { inputOpen: false, inputData: { remaining: [], placed: ['1', '3', '5'], finished: true, failed: false } }));
-    assert.equal(page.status(), 'Alles richtig sortiert!');
+    page.press('7');
+    page.press('Rechts von … →');
+    page.press('11');
+    await page.settle();
+
+    assert.equal(page.status(), 'Falsch einsortiert – bei dieser Frage bist du raus');
+    assert.deepEqual(page.buttons(), []);
+    page.state(sorting(['3'], ['5', '7', '11'], { lockedOut: true }));
+    assert.deepEqual(page.buttons(), []);
+});
+
+test('a sort round finished by everyone together says so', () => {
+    const page = play();
+    page.state(sorting([], ['1', '3', '5'], { inputOpen: false, inputData: { remaining: [], placed: ['1', '3', '5'], finished: true } }));
+
+    assert.equal(page.status(), 'Alles einsortiert!');
+    assert.deepEqual(page.buttons(), []);
 });
 
 test('when the quiz ends, every input is disabled and a link to join again is shown', async () => {

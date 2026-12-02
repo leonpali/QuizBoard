@@ -55,6 +55,8 @@ class SortQuestionTest {
         assertEquals("Die Antwort „Richtige Reihenfolge“ geht nur mit dem Fragetyp „Sortieren“", sortAnswer.message)
     }
 
+    private fun SortRound.row() = getHostData().row.map { if (it.wrong) "${it.value}!" else it.value }
+
     @Test
     fun `a value fits anywhere between the placed values it belongs between`() {
         val round = SortRound(question())
@@ -65,39 +67,66 @@ class SortQuestionTest {
         assertEquals(Accepted("7", correct = true), round.place("7", "left", "11"))
         assertEquals(Accepted("3", correct = true), round.place("3", "right", "1"))
 
-        assertEquals(listOf("1", "3", "5", "7", "11", "20"), round.getHostData().placed)
+        assertEquals(listOf("1", "3", "5", "7", "11", "20"), round.row())
         assertFalse(round.isFinished)
     }
 
     @Test
-    fun `a wrong placement ends the round and is remembered`() {
+    fun `a wrong placement stays where it was put, marked, and the value can still be placed correctly`() {
         val round = SortRound(question())
         round.place("11", "right", "5")
 
         assertEquals(Accepted("7", correct = false), round.place("7", "right", "11"))
 
-        assertTrue(round.isFinished)
-        assertEquals("7", round.getHostData().wrong)
-        assertFalse(round.getHostData().complete)
-        assertEquals(listOf("5", "11"), round.getHostData().placed)
-        assertNull(round.place("1", "left", "5"))
-        assertTrue(round.getPlayerData().failed)
+        assertFalse(round.isFinished)
+        assertEquals(listOf("5", "11", "7!"), round.row())
+        assertTrue("7" in round.getPlayerData().remaining)
+        assertEquals(listOf("5", "11"), round.getPlayerData().placed)
+
+        round.place("1", "left", "5")
+        assertEquals(listOf("1", "5", "11", "7!"), round.row())
+
+        assertEquals(Accepted("7", correct = true), round.place("7", "left", "11"))
+        assertEquals(listOf("1", "5", "7", "11"), round.row())
+        assertEquals(listOf("7"), round.getHostData().mistakes)
     }
 
     @Test
-    fun `placing every value correctly finishes the round without a mistake`() {
+    fun `only the latest wrong attempt of a value is shown`() {
+        val round = SortRound(question())
+        round.place("20", "left", "5")
+        round.place("20", "left", "5")
+        round.place("1", "right", "5")
+
+        assertEquals(listOf("20!", "5", "1!"), round.row())
+        assertEquals(listOf("20", "1"), round.getHostData().mistakes)
+    }
+
+    @Test
+    fun `the round finishes once every value is placed correctly`() {
         val round = SortRound(question(items = "a, b, c", start = "b"))
+        round.place("c", "left", "b")
         round.place("a", "left", "b")
+        assertFalse(round.isFinished)
+
         round.place("c", "right", "b")
 
         assertTrue(round.isFinished)
-        assertNull(round.getHostData().wrong)
-        assertTrue(round.getHostData().complete)
-        assertFalse(round.getPlayerData().failed)
+        assertTrue(round.getPlayerData().finished)
+        assertEquals(listOf("a", "b", "c"), round.row())
+        assertTrue(round.getHostData().hasMistake("c"))
+        assertFalse(round.getHostData().hasMistake("a"))
+        assertNull(round.place("a", "left", "b"))
     }
 
     @Test
-    fun `invalid placements are rejected without ending the round`() {
+    fun `a mistake locks the participant out, the round decides that`() {
+        assertTrue(SortRound(question()).locksOutOnMistake)
+        assertFalse(BuzzRound().locksOutOnMistake)
+    }
+
+    @Test
+    fun `invalid placements are rejected`() {
         val round = SortRound(question())
 
         listOf(listOf("13", "left", "5"), listOf("11", "left", "7"), listOf("11", "above", "5"), listOf("5", "left", "5"))
@@ -106,7 +135,7 @@ class SortQuestionTest {
         assertNull(round.accept(emptyMap()))
         round.place("11", "right", "5")
         assertNull(round.place("11", "left", "5"))
-        assertFalse(round.isFinished)
+        assertNull(round.place("3", "left", "7"), "a wrongly placed value is no reference")
     }
 
     @Test
@@ -114,11 +143,7 @@ class SortQuestionTest {
         val round = SortRound(question())
         round.place("11", "right", "5")
 
-        assertEquals(
-            SortPlayerData(round.getPlayerData().remaining, listOf("5", "11"), finished = false, failed = false),
-            round.getPlayerData(),
-        )
+        assertEquals(SortPlayerData(round.getPlayerData().remaining, listOf("5", "11"), finished = false), round.getPlayerData())
         assertEquals(setOf("1", "3", "7", "9", "20"), round.getPlayerData().remaining.toSet())
-        assertEquals(SortHostData(listOf("5", "11"), finished = false, complete = false, wrong = null), round.getHostData())
     }
 }

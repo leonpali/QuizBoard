@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <body>
-    <div th:fragment="content" class="sort-answer" th:with="wrong=${roundData?.getWrong()}">
+    <div th:fragment="content" class="sort-answer">
         <link rel="stylesheet" th:href="@{/css/sort.css}">
-        <p class="sort-verdict" th:if="${wrong}" th:text="'„' + ${wrong} + '“ war falsch einsortiert'">„7“ war falsch einsortiert</p>
-        <p class="sort-verdict" th:if="${wrong == null and roundData?.getComplete() == true}">Alles richtig sortiert!</p>
+        <p class="sort-verdict" th:if="${roundData?.getFinished() == true and #lists.isEmpty(roundData.getMistakes())}">Alles richtig sortiert!</p>
+        <p class="sort-verdict" th:unless="${roundData == null or #lists.isEmpty(roundData.getMistakes())}">Rot: wurde falsch einsortiert</p>
         <div class="sort-row">
-            <span th:each="item : ${question.getList('text')}" class="sort-item" th:classappend="${item == wrong} ? 'wrong'"
-                  th:text="${item}">5</span>
+            <span th:each="item : ${question.getList('text')}" class="sort-item"
+                  th:classappend="${roundData?.hasMistake(item) == true} ? 'wrong'" th:text="${item}">5</span>
         </div>
     </div>
 </body>

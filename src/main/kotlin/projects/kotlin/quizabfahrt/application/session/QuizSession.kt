@@ -56,7 +56,11 @@ class QuizSession(
     fun isAsked(ref: QuestionRef): Boolean = ref in askedQuestions
 
     @Synchronized
-    fun submit(player: Player, fields: Map<String, String>): Boolean = input.submit(player, fields)
+    fun submit(player: Player, fields: Map<String, String>): Boolean {
+        val accepted = input.submit(player, fields)
+        if (accepted && players.values.all(input::isLockedOut)) input.close()
+        return accepted
+    }
 
     @Synchronized
     fun toggleResult(ref: QuestionRef, playerId: Int, outcome: Outcome, question: Question) {
@@ -93,6 +97,7 @@ class QuizSession(
             inputKey = input.type.key,
             inputData = input.getPlayerData(),
             inputOpen = input.isOpen,
+            lockedOut = input.isLockedOut(player),
             submitted = index >= 0,
             position = if (index >= 0) index + 1 else null,
             value = answers.getOrNull(index)?.values?.joinToString(", ") { it.value }?.ifEmpty { null },
@@ -126,6 +131,7 @@ private class QuestionInput {
     private var currentQuestion: Question? = null
     private val rounds = HashMap<QuestionRef, InputRound>()
     private val submissions = HashMap<QuestionRef, MutableList<Submission>>()
+    private val lockedOut = HashMap<QuestionRef, MutableSet<Player>>()
 
     val type: EInputTypes get() = currentQuestion?.input ?: EInputTypes.DEFAULT
     var isOpen = false
@@ -142,14 +148,17 @@ private class QuestionInput {
     fun submit(player: Player, fields: Map<String, String>): Boolean {
         val ref = currentRef ?: return false
         val round = rounds[ref] ?: return false
-        if (!isOpen) return false
+        if (!isOpen || isLockedOut(player)) return false
         val questionSubmissions = submissions.getOrPut(ref) { mutableListOf() }
         if (!round.allowsRepeats && questionSubmissions.any { it.player == player }) return false
         val accepted = round.accept(fields) ?: return false
         questionSubmissions.add(Submission(player, accepted.value, accepted.correct))
+        if (accepted.correct == false && round.locksOutOnMistake) lockedOut.getOrPut(ref) { mutableSetOf() }.add(player)
         if (round.isFinished) isOpen = false
         return true
     }
+
+    fun isLockedOut(player: Player): Boolean = currentRef?.let { lockedOut[it] }.orEmpty().contains(player)
 
     fun getPlayerData(): RoundData? = currentRef?.let { rounds[it] }?.getPlayerData()
 
@@ -206,6 +215,7 @@ data class PlayerState(
     val inputKey: String,
     val inputData: RoundData?,
     val inputOpen: Boolean,
+    val lockedOut: Boolean,
     val submitted: Boolean,
     val position: Int?,
     val value: String?,

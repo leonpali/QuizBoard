@@ -6,15 +6,22 @@ data class Accepted(val value: String?, val correct: Boolean? = null)
 // Round data is sent to the pages as JSON, its property names are the keys the page scripts read
 interface RoundData
 
-data class SortPlayerData(val remaining: List<String>, val placed: List<String>, val finished: Boolean, val failed: Boolean) : RoundData
+data class SortPlayerData(val remaining: List<String>, val placed: List<String>, val finished: Boolean) : RoundData
 
-data class SortHostData(val placed: List<String>, val finished: Boolean, val complete: Boolean, val wrong: String?) : RoundData
+data class SortEntry(val value: String, val wrong: Boolean)
+
+data class SortHostData(val row: List<SortEntry>, val finished: Boolean, val mistakes: List<String>) : RoundData {
+    fun hasMistake(value: String) = value in mistakes
+}
 
 interface InputRound {
     val isFinished: Boolean get() = false
 
     // Whether a participant can submit more than once per question
     val allowsRepeats: Boolean get() = false
+
+    // Whether a submission recorded as wrong keeps that participant from submitting again for this question
+    val locksOutOnMistake: Boolean get() = false
 
     // Gets the form fields the phone sent, returns what to record for the participant or null to reject the submission
     fun accept(fields: Map<String, String>): Accepted?
@@ -42,15 +49,20 @@ private enum class Side(val key: String, val offset: Int) {
     RIGHT("right", 1),
 }
 
+private data class Spot(val side: Side, val reference: String)
+
 class SortRound(question: Question) : InputRound {
     private val solution = question.getList(ContentField.TEXT.key)
     private val placed = mutableListOf(question.getValue(ContentField.START.key)!!)
     private val shuffled = (solution - placed.toSet()).shuffled()
-    private var wrong: String? = null
+    private val wrongSpots = LinkedHashMap<String, Spot>()
+    private val mistakes = LinkedHashSet<String>()
 
-    override val isFinished get() = wrong != null || placed.size == solution.size
+    override val isFinished get() = placed.size == solution.size
 
     override val allowsRepeats = true
+
+    override val locksOutOnMistake = true
 
     override fun accept(fields: Map<String, String>): Accepted? {
         val item = fields["item"] ?: return null
@@ -59,7 +71,13 @@ class SortRound(question: Question) : InputRound {
         if (isFinished || item !in shuffled || item in placed || reference !in placed) return null
         val index = placed.indexOf(reference) + side.offset
         val fits = fitsAt(item, index)
-        if (fits) placed.add(index, item) else wrong = item
+        if (fits) {
+            placed.add(index, item)
+            wrongSpots.remove(item)
+        } else {
+            wrongSpots[item] = Spot(side, reference)
+            mistakes.add(item)
+        }
         return Accepted(item, correct = fits)
     }
 
@@ -67,15 +85,15 @@ class SortRound(question: Question) : InputRound {
         remaining = shuffled.filter { it !in placed },
         placed = placed.toList(),
         finished = isFinished,
-        failed = wrong != null,
     )
 
-    override fun getHostData() = SortHostData(
-        placed = placed.toList(),
-        finished = isFinished,
-        complete = placed.size == solution.size,
-        wrong = wrong,
-    )
+    override fun getHostData() = SortHostData(getRow(), isFinished, mistakes.toList())
+
+    // Correctly placed values, with the latest wrong attempt of each value still to place shown where it was put
+    private fun getRow(): List<SortEntry> = placed.flatMap { value ->
+        fun wrongAt(side: Side) = wrongSpots.filterValues { it == Spot(side, value) }.keys.map { SortEntry(it, wrong = true) }
+        wrongAt(Side.LEFT) + SortEntry(value, wrong = false) + wrongAt(Side.RIGHT)
+    }
 
     private fun fitsAt(item: String, index: Int): Boolean {
         val rank = solution.indexOf(item)

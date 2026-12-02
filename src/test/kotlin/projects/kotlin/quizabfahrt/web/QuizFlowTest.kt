@@ -228,7 +228,7 @@ class QuizFlowTest {
     }
 
     @Test
-    fun `sort questions place values live and show the order with the mistake on the answer screen`() {
+    fun `sort questions keep wrong placements in red, lock out who made them and end when everything is placed`() {
         val board = String(boardFile("Board_1.txt", "Kat").bytes)
             .replaceFirst("type: text\n    text: Kat Frage 1", "type: sort\n    text: 1, 3, 5, 11\n    start: 5\n    input: sort")
             .replaceFirst("type: text\n        text: Kat Antwort 1\n        img: null", "type: sort")
@@ -242,22 +242,29 @@ class QuizFlowTest {
         val question = page(q(1), quiz.host)
         assertEquals(1, Regex("class=\"sort-item\"").findAll(question).count())
         assertContains(question, "data-answer=\"/board/1/category/1/question/1/answer\"")
+        val ben = join(quiz, "Ben")
         assertContains(submit(anna, "item" to "11", "side" to "right", "reference" to "5"), "\"placed\":[\"5\",\"11\"]")
         assertContains(submit(anna, "item" to "3", "side" to "left", "reference" to "5"), "\"remaining\":[\"1\"]")
-        assertContains(submit(anna, "item" to "1", "side" to "right", "reference" to "3"), "\"failed\":true")
+        assertContains(submit(anna, "item" to "1", "side" to "right", "reference" to "3"), "\"lockedOut\":true")
+        assertContains(submit(anna, "item" to "1", "side" to "left", "reference" to "3"), "\"remaining\":[\"1\"]")
 
+        val during = mockMvc.get("/host/events") { cookie(quiz.host) }.andReturn().response.contentAsString
+        assertContains(during, "\"row\":[{\"value\":\"3\",\"wrong\":false},{\"value\":\"1\",\"wrong\":true},{\"value\":\"5\",\"wrong\":false}")
+        assertContains(during, "\"finished\":false")
+
+        assertContains(submit(ben, "item" to "1", "side" to "left", "reference" to "3"), "\"finished\":true")
         val host = mockMvc.get("/host/events") { cookie(quiz.host) }.andReturn().response.contentAsString
         assertContains(host, "\"questionPath\":\"/board/1/category/1/question/1\"")
         assertContains(host, "\"finished\":true")
         assertFalse("solution" in host)
 
         val answer = page("${q(1)}/answer", quiz.host)
-        assertContains(answer, "war falsch einsortiert")
+        assertContains(answer, "Rot: wurde falsch einsortiert")
         val items = Regex("<span class=\"sort-item([^\"]*)\">([^<]*)</span>").findAll(answer).map { it.groupValues[2] + it.groupValues[1] }.toList()
         assertEquals(listOf("1 wrong", "3", "5", "11"), items)
         val entries = Regex("<span class=\"entry ([a-z]+)\">([^<]*)</span>").findAll(page("${q(1)}/score", quiz.host))
             .map { it.groupValues[2] + " " + it.groupValues[1] }.toList()
-        assertEquals(listOf("11 ✔ correct", "3 ✔ correct", "1 ✘ wrong"), entries)
+        assertEquals(listOf("11 ✔ correct", "3 ✔ correct", "1 ✘ wrong", "1 ✔ correct"), entries)
     }
 
     @Test

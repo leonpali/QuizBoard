@@ -38,7 +38,7 @@
 
                 return state => {
                     const data = state.inputData;
-                    const playing = state.inputOpen && !data.finished && Array.isArray(data.remaining);
+                    const playing = state.inputOpen && !state.lockedOut && !data.finished;
                     if (!playing || !data.remaining.includes(item)) {
                         item = null;
                         side = null;
@@ -64,7 +64,8 @@
                         })));
                         return '„' + item + '“ ' + (side === 'left' ? 'links' : 'rechts') + ' von welchem Wert?';
                     }
-                    if (data.finished) return data.failed ? 'Falsch einsortiert – die Runde ist vorbei' : 'Alles richtig sortiert!';
+                    if (state.lockedOut) return 'Falsch einsortiert – bei dieser Frage bist du raus';
+                    if (data.finished) return 'Alles einsortiert!';
                     return null;
                 };
             });

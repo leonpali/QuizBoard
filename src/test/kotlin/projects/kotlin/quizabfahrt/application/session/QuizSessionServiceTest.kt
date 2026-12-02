@@ -45,7 +45,7 @@ class QuizSessionServiceTest {
     private fun placement(item: String, side: String, reference: String) = mapOf("item" to item, "side" to side, "reference" to reference)
 
     private fun sortQuestion() = Question(
-        Content.of(EQuestionTypes.SORT, mapOf(ContentField.TEXT to "1, 3, 5, 11", ContentField.START to "5")),
+        Content.of(EQuestionTypes.SORT, mapOf(ContentField.TEXT to "1, 3, 5, 11, 20", ContentField.START to "5")),
         Content.of(EAnswerTypes.SORT, emptyMap()),
         QuestionSettings.of(mapOf("points" to "300", "input" to "sort")),
     )
@@ -168,7 +168,7 @@ class QuizSessionServiceTest {
     }
 
     @Test
-    fun `sorting lets everyone place several values until one is wrong`() {
+    fun `sorting lets everyone place several values, a mistake locks only that participant out`() {
         val (_, anna) = service.join(session.code, "Anna", "1.1.1.1", null)
         val (_, ben) = service.join(session.code, "Ben", "1.1.1.1", null)
         val ref = QuestionRef(0, 0, 0)
@@ -176,19 +176,57 @@ class QuizSessionServiceTest {
 
         assertTrue(service.submit(session, ben, placement("11", "right", "5")).submitted)
         assertTrue(service.submit(session, ben, placement("1", "left", "5")).submitted)
-        assertEquals(listOf("1", "5", "11"), (session.getHostState().inputData as SortHostData).placed)
+        assertTrue(service.submit(session, ben, placement("20", "right", "11")).submitted)
         assertEquals(listOf("3"), (session.getPlayerState(anna).inputData as SortPlayerData).remaining)
 
-        service.submit(session, anna, placement("3", "right", "5"))
+        val annaAfterMistake = service.submit(session, anna, placement("3", "right", "5"))
 
+        assertTrue(annaAfterMistake.lockedOut)
+        assertFalse(session.getPlayerState(ben).lockedOut)
+        assertTrue(session.getHostState().inputOpen)
+        assertEquals(listOf("3"), (session.getPlayerState(anna).inputData as SortPlayerData).remaining)
+        assertEquals(listOf("1", "5", "3", "11", "20"), (session.getRoundData(ref) as SortHostData).row.map { it.value })
+
+        service.submit(session, anna, placement("3", "left", "5"))
+        assertEquals(1, session.getScoringRows(ref).single { it.name == "Anna" }.values.size)
+
+        service.submit(session, ben, placement("3", "left", "5"))
         assertFalse(session.getHostState().inputOpen)
-        assertEquals("3", (session.getRoundData(ref) as SortHostData).wrong)
         assertEquals("/board/1/category/1/question/1", session.getHostState().questionPath)
         assertEquals(listOf("Ben", "Anna"), session.getHostState().submissions)
         assertEquals(
-            listOf(listOf(SubmittedValue("11", true), SubmittedValue("1", true)), listOf(SubmittedValue("3", false))),
+            listOf(
+                listOf(SubmittedValue("11", true), SubmittedValue("1", true), SubmittedValue("20", true), SubmittedValue("3", true)),
+                listOf(SubmittedValue("3", false)),
+            ),
             session.getScoringRows(ref).map { it.values },
         )
+    }
+
+    @Test
+    fun `the input closes once every participant is locked out`() {
+        val (_, anna) = service.join(session.code, "Anna", "1.1.1.1", null)
+        val (_, ben) = service.join(session.code, "Ben", "1.1.1.1", null)
+        service.openQuestion(session, QuestionRef(0, 0, 0), sortQuestion())
+
+        service.submit(session, anna, placement("20", "left", "5"))
+        assertTrue(session.getHostState().inputOpen)
+        service.submit(session, ben, placement("1", "right", "5"))
+
+        assertFalse(session.getHostState().inputOpen)
+    }
+
+    @Test
+    fun `a lockout only applies to its question`() {
+        val (_, anna) = service.join(session.code, "Anna", "1.1.1.1", null)
+        service.join(session.code, "Ben", "1.1.1.1", null)
+        service.openQuestion(session, QuestionRef(0, 0, 0), sortQuestion())
+        service.submit(session, anna, placement("1", "right", "5"))
+
+        service.openQuestion(session, QuestionRef(0, 0, 1), sortQuestion())
+
+        assertFalse(session.getPlayerState(anna).lockedOut)
+        assertTrue(service.submit(session, anna, placement("1", "left", "5")).submitted)
     }
 
     @Test

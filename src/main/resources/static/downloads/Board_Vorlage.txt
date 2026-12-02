@@ -31,13 +31,15 @@
 #   text       Zeigt den Text der Antwort
 #   img        Zeigt das Bild der Antwort
 #   textimage  Zeigt Bild und Text der Antwort
-#   sort       Nur für Fragetyp sort: zeigt die richtige Reihenfolge, ein falsch einsortierter Wert ist rot
+#   sort       Nur für Fragetyp sort: zeigt die richtige Reihenfolge, falsch einsortierte Werte sind rot
 #
 # Eingabe der Teilnehmer (input unter question, optional, Standard ist buzzer):
 #   buzzer  Teilnehmer buzzern, die Reihenfolge wird angezeigt
 #   text    Teilnehmer tippen eine Antwort ein, sie erscheint beim Punktevergeben
 #   sort    Nur für Fragetyp sort: Teilnehmer ordnen die Werte nacheinander links oder rechts
-#           eines schon gelegten Werts ein. Ein falscher Platz beendet die Runde, dann folgt die Antwort.
+#           eines schon gelegten Werts ein. Ein falscher Platz wird rot angezeigt und sperrt den
+#           Teilnehmer für diese Frage, der Wert bleibt für die anderen wählbar. Sind alle Werte
+#           richtig einsortiert, folgt die Antwort.
 #
 # Punkte: richtige Antwort = volle Punkte, falsche Antwort = minus die Hälfte.
 

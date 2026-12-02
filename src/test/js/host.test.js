@@ -8,12 +8,19 @@ const state = { code: '123456', players: [{ name: 'Anna', score: 0 }], inputLabe
 function sortQuestion() {
     const content = fragment('questions/sort.html', { 'data-path': path, 'data-answer': `${path}/answer` });
     const page = open(hostPage(content), { url: `http://localhost${path}` });
-    page.row = () => [...page.document.querySelectorAll('#sort-row .sort-item')].map(item => item.textContent);
+    page.row = () => [...page.document.querySelectorAll('#sort-row .sort-item')]
+        .map(item => item.textContent + (item.classList.contains('wrong') ? '!' : ''));
     page.sort = (data, extra = {}) => page.stream().emit('state', { ...state, inputLabel: 'Sortieren', inputData: data, ...extra });
     return page;
 }
 
-const sortData = (placed, extra = {}) => ({ placed, finished: false, complete: false, wrong: null, ...extra });
+// Values ending with ! are wrong placements
+const sortData = (row, extra = {}) => ({
+    row: row.map(value => ({ value: value.replace('!', ''), wrong: value.endsWith('!') })),
+    finished: false,
+    mistakes: row.filter(value => value.endsWith('!')).map(value => value.replace('!', '')),
+    ...extra,
+});
 
 test('a page opens one live stream however many fragments include the shared script', () => {
     const page = sortQuestion();
@@ -60,20 +67,28 @@ test('a sort question shows the start value and then every correct placement', (
 test('a sort question ignores the live data of other questions', () => {
     const page = sortQuestion();
 
-    page.sort(sortData(['x', 'y'], { finished: true, wrong: 'x' }), { questionPath: '/board/1/category/2/question/1' });
+    page.sort(sortData(['x', 'y'], { finished: true }), { questionPath: '/board/1/category/2/question/1' });
 
     assert.deepEqual(page.row(), ['5']);
     assert.equal(page.navigations.length, 0);
 });
 
-test('a finished sort round switches to the answer page, the question page never shows the solution', () => {
+test('wrong placements are shown in red where they were put and the round goes on', () => {
+    const page = sortQuestion();
+
+    page.sort(sortData(['5', '11', '7!']));
+
+    assert.deepEqual(page.row(), ['5', '11', '7!']);
+    assert.equal(page.navigations.length, 0);
+});
+
+test('a finished sort round switches to the answer page', () => {
     const page = sortQuestion();
     assert.equal(page.document.getElementById('sort-question').dataset.answer, `${path}/answer`);
 
-    page.sort(sortData(['5', '11'], { finished: true, wrong: '7' }));
+    page.sort(sortData(['1', '5', '11'], { finished: true }));
 
     assert.equal(page.navigations.length, 1);
-    assert.deepEqual(page.row(), ['5']);
 });
 
 test('a lineup question reveals its entries one at a time', () => {
