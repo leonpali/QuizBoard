@@ -11,7 +11,7 @@
 - Kotlin 2.3, JDK 21 (Gradle toolchain), Spring Boot 4.1 (Spring 7, Tomcat 11, Jackson 3 under `tools.jackson`), Thymeleaf.
 - Gradle 8.14 wrapper, Groovy DSL (`build.gradle`).
 - Page script tests: Node.js 18+ and npm, jsdom pinned in `src/test/js/package-lock.json`.
-- Server: Ubuntu VPS behind Caddy, systemd service `quizabfahrt` running as user `quiz`, jar at `/opt/quizabfahrt/quizabfahrt.jar`. Files in `deploy/`.
+- Server: Ubuntu VPS behind Caddy, Docker container from `compose.yaml` (copied to `/opt/quizabfahrt/`), limited to 512 MB. CI loads the image through `/usr/local/bin/quizabfahrt-deploy`. Files in `deploy/`.
 
 ## Repository layout
 - Entry point: `src/main/kotlin/projects/kotlin/quizabfahrt/QuizAbfahrtApplication.kt`

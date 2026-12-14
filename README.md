@@ -32,6 +32,16 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew bootRun
 
 To build a jar instead: `./gradlew build`, then `java -jar build/libs/QuizAbfahrt-0.0.1-SNAPSHOT.jar`.
 
+### With Docker
+
+No local Java needed:
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:8080>. This is the same setup as on the server. The image only builds the app; run the tests with Gradle. Configuration properties can be passed as environment variables, for example `QUIZ_MAX_PLAYERS=50` or `QUIZ_TTL=12h` under `environment:` in `compose.yaml`.
+
 ## How a quiz works
 
 1. **Create**: on the start page, upload one `.txt` file per board and all images the boards reference. Boards are ordered by file name (`Board_1`, `Board_2`, … `Board_10`). The page lists which referenced images are still missing before you submit.
@@ -116,7 +126,9 @@ Set in `src/main/resources/application.properties` or as command-line arguments 
 
 ## Deploying on a server
 
-The `deploy/` folder contains everything for a Linux server (Ubuntu/Debian): the app runs as a systemd service on `127.0.0.1:8080`, and [Caddy](https://caddyserver.com) in front of it handles HTTPS with an automatic Let's Encrypt certificate.
+The app runs in a Docker container on `127.0.0.1:8080` (see [`compose.yaml`](compose.yaml)), and [Caddy](https://caddyserver.com) in front of it handles HTTPS with an automatic Let's Encrypt certificate. The `deploy/` folder has the Caddyfile, the deploy scripts and the sudoers rule for a Linux server (Ubuntu/Debian).
+
+The container is limited to 512 MB, with half of it for the Java heap. A load test with 2 quizzes running at the same time, each with 3 boards, 20 uploaded 5 MB images and 20 participants buzzing on every question, needed about 40 MB of live heap and 280 MB in total. Uploaded images are stored on disk and don't count against the heap. For bigger quiz nights, raise `mem_limit` in `compose.yaml`.
 
 **Before you start**, point your domain at the server: an A record for e.g. `quiz.example.de` with the server's IPv4 address. Ports 80 and 443 must be open in the server's firewall.
 
@@ -124,18 +136,21 @@ The `deploy/` folder contains everything for a Linux server (Ubuntu/Debian): the
 
 ```bash
 sudo apt update
-sudo apt install openjdk-21-jre-headless caddy
+sudo apt install docker.io docker-compose-v2 caddy
 
-sudo useradd --system --no-create-home --shell /usr/sbin/nologin quiz
 sudo mkdir -p /opt/quizabfahrt
+sudo install -m 644 compose.yaml /opt/quizabfahrt/compose.yaml                # copy the files from this repo first
+sudo install -m 755 deploy/quizabfahrt-deploy /usr/local/bin/quizabfahrt-deploy
 ```
 
-Copy `deploy/quizabfahrt.service` to `/etc/systemd/system/` and `deploy/Caddyfile` to `/etc/caddy/Caddyfile`, replacing `quiz.example.de` with your domain. Then:
+Copy `deploy/Caddyfile` to `/etc/caddy/Caddyfile`, replacing `quiz.example.de` with your domain, then `sudo systemctl reload caddy`. The container restarts by itself after a reboot.
+
+**Moving from the old systemd setup:** once the setup above is done, stop the old service so the port is free, then deploy:
 
 ```bash
+sudo systemctl disable --now quizabfahrt
+sudo rm /etc/systemd/system/quizabfahrt.service /opt/quizabfahrt/quizabfahrt.jar
 sudo systemctl daemon-reload
-sudo systemctl enable quizabfahrt
-sudo systemctl reload caddy
 ```
 
 **Deploying (from your computer):**
@@ -144,15 +159,13 @@ sudo systemctl reload caddy
 deploy/deploy.sh user@your-server
 ```
 
-This runs the tests, builds the jar, copies it to the server and restarts the service. A restart ends all running quizzes, so don't deploy during a quiz night.
+This runs the tests, builds the image, copies it to the server and restarts the container. A restart ends all running quizzes, so don't deploy during a quiz night.
 
 ## CI/CD with GitHub Actions
 
-[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) builds and tests every push and pull request. Deploying only happens when you start it: **Actions → CI/CD → Run workflow** on `main`. It runs the tests, copies the jar to the server over SSH, restarts the service and checks that the site responds.
+[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) builds and tests every push and pull request, including the Docker image. Every push to `main` is deployed: the image is copied to the server over SSH, loaded, the container restarted, and the workflow checks that the site responds. Keep in mind that every deploy ends running quizzes.
 
-To deploy automatically on every push to `main` instead, change the deploy job's condition to `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`. Keep in mind that every deploy ends running quizzes.
-
-**One-time setup on the server:** a `deploy` user for GitHub that may only replace the jar and restart the service.
+**One-time setup on the server:** a `deploy` user for GitHub that may only load a new image and restart the container (with `/usr/local/bin/quizabfahrt-deploy`, see above).
 
 ```bash
 sudo useradd --create-home --shell /bin/bash deploy
@@ -180,12 +193,12 @@ ssh-keyscan -t ed25519 your-server                         # the server's host k
 
 Then delete the local private key file. The deploy job runs in the GitHub environment `production`; under **Settings → Environments** you can add yourself as a required reviewer, so every deploy needs one more click to confirm.
 
-**Checking on it:** `systemctl status quizabfahrt` shows whether it runs, `journalctl -u quizabfahrt -f` follows the logs.
+**Checking on it:** `sudo docker compose -f /opt/quizabfahrt/compose.yaml ps` shows whether it runs, `... logs -f` follows the logs, and `sudo docker stats quizabfahrt-quizabfahrt-1` shows its memory use.
 
 **Notes:**
 
-- Run a single instance: quizzes only exist in that process's memory.
-- The app trusts `X-Forwarded-*` headers from proxies on the same machine or private network, so cookies get the `Secure` flag and the lobby shows the public join link. It only listens on `127.0.0.1`, so it can't be reached around Caddy.
+- Run a single instance: quizzes only exist in that container's memory.
+- The app trusts `X-Forwarded-*` headers from proxies on the same machine or private network, so cookies get the `Secure` flag and the lobby shows the public join link. Its port is only published on `127.0.0.1`, so it can't be reached around Caddy.
 - Live updates use Server-Sent Events on `/host/events` and `/play/events`. Caddy passes them through without extra configuration. With nginx instead, disable buffering for them (the app also sends `X-Accel-Buffering: no`) and set `proxy_read_timeout` above 30 seconds.
 - Anyone who can reach the server can create a quiz. `quiz.max-sessions` and the upload limits keep this in check, but there is no password for creating quizzes.
 - POST requests from other origins are rejected, including other subdomains of the same domain, so another app on the same server can't send requests to the quiz with a visitor's cookies.
@@ -210,7 +223,8 @@ src/main/resources/
 ├── static/images/          Bundled images, usable by any quiz without uploading them
 └── boards/                 Example board file
 
-deploy/                     systemd service, Caddyfile, deploy script and sudoers rule for a server
+deploy/                     Caddyfile, deploy scripts and sudoers rule for a server
+Dockerfile, compose.yaml    Container image and how it runs, locally and on the server
 .github/workflows/          CI/CD pipeline
 ```
 

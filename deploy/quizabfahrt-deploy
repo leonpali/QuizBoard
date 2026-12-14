@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Loads the image from stdin and restarts the container. Installed on the server as /usr/local/bin/quizabfahrt-deploy.
+set -euo pipefail
+
+docker load
+docker compose -f /opt/quizabfahrt/compose.yaml up -d --no-build
+docker image prune -f

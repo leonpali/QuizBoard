@@ -1,0 +1,18 @@
+name: quizabfahrt
+
+services:
+  quizabfahrt:
+    build: .
+    image: quizabfahrt:latest
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Measured with 2 quizzes of 3 boards and 20 participants each: about 40 MB live heap, 280 MB in total
+    mem_limit: 512m
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
